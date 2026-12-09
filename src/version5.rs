@@ -1,7 +1,5 @@
 #![cfg_attr(docsrs, doc(cfg(feature = "v5")))]
 
-//! This is an implementation of the [version 5 specification of PASETO](TODO).
-
 use crate::errors::Error;
 use crate::keys::{
     AsymmetricKeyPair, AsymmetricPublicKey, AsymmetricSecretKey, Generate, SymmetricKey,
@@ -14,9 +12,12 @@ use core::marker::PhantomData;
 use crate::common::{encode_b64, validate_footer_untrusted_token};
 use aes::cipher::{KeyIvInit, StreamCipher};
 
-use orion::hazardous::kdf::hkdf;
+use orion::hazardous::kdf::hkdf::{Hkdf, SHA384};
 use orion::hazardous::mac::hmac::sha384::{HmacSha384, SecretKey as MacKey, Tag};
 use zeroize::Zeroizing;
+
+use orion::KP;
+use orion::hazardous::dsa::mldsa87;
 
 type Aes256Ctr128LE = ctr::Ctr128LE<aes::Aes256>;
 
@@ -26,9 +27,9 @@ pub struct V5;
 
 impl Version for V5 {
     const LOCAL_KEY: usize = 32;
-    const SECRET_KEY: usize = 32 + Self::PUBLIC_KEY; // TODO!
-    const PUBLIC_KEY: usize = 32; // TODO!
-    const PUBLIC_SIG: usize = 64; // TODO!
+    const SECRET_KEY: usize = 32;
+    const PUBLIC_KEY: usize = 2592;
+    const PUBLIC_SIG: usize = 4627;
     const LOCAL_NONCE: usize = 32;
     const LOCAL_TAG: usize = 48;
     const PUBLIC_HEADER: &'static str = "v5.public.";
@@ -45,17 +46,50 @@ impl Version for V5 {
     }
 
     fn validate_secret_key(key_bytes: &[u8]) -> Result<(), Error> {
-        todo!();
+        if key_bytes.len() != Self::SECRET_KEY {
+            return Err(Error::Key);
+        }
+
+        // TODO: Add Orion's key checks for FIPS here?
+
+        Ok(())
     }
 
     fn validate_public_key(key_bytes: &[u8]) -> Result<(), Error> {
-        todo!();
+        if key_bytes.len() != Self::PUBLIC_KEY {
+            return Err(Error::Key);
+        }
+
+        // TODO: Add Orion's key checks for FIPS here?
+
+        Ok(())
+    }
+}
+
+impl TryFrom<&AsymmetricSecretKey<V5>> for AsymmetricPublicKey<V5> {
+    type Error = Error;
+
+    fn try_from(value: &AsymmetricSecretKey<V5>) -> Result<Self, Self::Error> {
+        let seed = mldsa87::Seed::try_from(value.as_bytes()).map_err(|_| Error::Key)?;
+        let kp = mldsa87::KeyPair::new(seed).map_err(|_| Error::Key)?;
+
+        AsymmetricPublicKey::<V5>::from(kp.public().as_ref())
     }
 }
 
 impl Generate<AsymmetricKeyPair<V5>, V5> for AsymmetricKeyPair<V5> {
     fn generate() -> Result<AsymmetricKeyPair<V5>, Error> {
-        todo!();
+        let mut rng_bytes = vec![0u8; V5::SECRET_KEY];
+        getrandom::fill(&mut rng_bytes)?;
+        let seed = mldsa87::Seed::try_from(rng_bytes.as_slice()).map_err(|_| Error::Key)?;
+        let kp = mldsa87::KeyPair::new(seed).map_err(|_| Error::Key)?;
+
+        let secret = AsymmetricSecretKey::<V5>::from(kp.seed().unprotected_as_ref())
+            .map_err(|_| Error::KeyGeneration)?;
+        let public = AsymmetricPublicKey::<V5>::from(kp.public().as_ref())
+            .map_err(|_| Error::KeyGeneration)?;
+
+        Ok(Self { public, secret })
     }
 }
 
@@ -63,7 +97,7 @@ impl Generate<SymmetricKey<V5>, V5> for SymmetricKey<V5> {
     fn generate() -> Result<SymmetricKey<V5>, Error> {
         let mut rng_bytes = vec![0u8; V5::LOCAL_KEY];
         V5::validate_local_key(&rng_bytes)?;
-        getrandom::getrandom(&mut rng_bytes)?;
+        getrandom::fill(&mut rng_bytes)?;
 
         Ok(Self {
             bytes: rng_bytes,
@@ -72,7 +106,7 @@ impl Generate<SymmetricKey<V5>, V5> for SymmetricKey<V5> {
     }
 }
 
-/// PASETO v4 public tokens.
+/// PASETO v5 public tokens.
 pub struct PublicToken;
 
 impl PublicToken {
@@ -86,7 +120,32 @@ impl PublicToken {
         footer: Option<&[u8]>,
         implicit_assert: Option<&[u8]>,
     ) -> Result<String, Error> {
-        todo!();
+        if message.is_empty() {
+            return Err(Error::EmptyPayload);
+        }
+
+        let seed = mldsa87::Seed::try_from(secret_key.as_bytes()).map_err(|_| Error::Key)?;
+        let kp = mldsa87::KeyPair::new(seed).map_err(|_| Error::Key)?;
+        debug_assert_eq!(kp.public().len(), V5::PUBLIC_KEY);
+
+        let f = footer.unwrap_or(&[]);
+        let i = implicit_assert.unwrap_or(&[]);
+        let m2 = pae::pae(&[kp.public().as_ref(), Self::HEADER.as_bytes(), message, f, i])?;
+
+        // TODO: According to spec both hedged/randomized and deterministic is allowed
+        // Deterministic is probably needed for test vectors, but should the ehdged be preferred?
+        let m_sig = kp
+            .private()
+            .sign_deterministic(&m2, &[])
+            .map_err(|_| Error::Signing)?;
+        debug_assert_eq!(m_sig.as_ref().len(), V5::PUBLIC_SIG);
+        let token_no_footer = format!("{}{}", Self::HEADER, encode_b64(m_sig)?);
+
+        if f.is_empty() {
+            Ok(token_no_footer)
+        } else {
+            Ok(format!("{}.{}", token_no_footer, encode_b64(f)?))
+        }
     }
 
     /// Verify a public token.
@@ -99,7 +158,25 @@ impl PublicToken {
         footer: Option<&[u8]>,
         implicit_assert: Option<&[u8]>,
     ) -> Result<TrustedToken, Error> {
-        todo!();
+        // TODO: Handle this requirement: https://github.com/paseto-standard/paseto-spec/blob/master/docs/01-Protocol-Versions/Version5.md#token-parsing-and-footer-handling
+        validate_footer_untrusted_token(token, footer)?;
+
+        let f = token.untrusted_footer();
+        let i = implicit_assert.unwrap_or(&[]);
+        let sm = token.untrusted_message();
+        let m = token.untrusted_payload();
+        let s = mldsa87::Signature::try_from(sm[m.len()..m.len() + V5::PUBLIC_SIG].as_ref())
+            .map_err(|_| Error::TokenValidation)?;
+
+        let m2 = pae::pae(&[public_key.as_bytes(), Self::HEADER.as_bytes(), m, f, i])?;
+
+        let verifying_key =
+            mldsa87::VerifyingKey::try_from(public_key.as_bytes()).map_err(|_| Error::Key)?;
+        verifying_key
+            .verify(&m2, &[], &s)
+            .map_err(|_| Error::TokenValidation)?;
+
+        TrustedToken::_new(Self::HEADER, m, f, i)
     }
 }
 
@@ -116,8 +193,8 @@ impl LocalToken {
     /// Domain separator for key-splitting the authentication key (24 in length as bytes).
     const DOMAIN_SEPARATOR_AUTH: &'static str = "paseto-auth-key-for-aead";
 
-    const M1_LEN: usize = V5::LOCAL_NONCE + Self::DOMAIN_SEPARATOR_ENC.as_bytes().len();
-    const M2_LEN: usize = V5::LOCAL_NONCE + Self::DOMAIN_SEPARATOR_AUTH.as_bytes().len();
+    const M1_LEN: usize = V5::LOCAL_NONCE + Self::DOMAIN_SEPARATOR_ENC.len();
+    const M2_LEN: usize = V5::LOCAL_NONCE + Self::DOMAIN_SEPARATOR_AUTH.len();
 
     /// Split the user-provided secret key into keys used for encryption and authentication.
     fn key_split(sk: &[u8], n: &[u8]) -> Result<(Aes256Ctr128LE, MacKey), Error> {
@@ -138,16 +215,16 @@ impl LocalToken {
         let mut ak = [0u8; 32]; // TODO: Make self-zeroizing?
 
         // NOTE: Should never panic with these hardcoded lengths.
-        hkdf::sha512::derive_key(&[], sk, Some(&m1), &mut okm_out).unwrap();
+        Hkdf::<SHA384>::derive_key(&[], sk, Some(&m1), &mut okm_out).unwrap();
         ek.copy_from_slice(&okm_out[..32]);
         n2.copy_from_slice(&okm_out[32..48]);
         // NOTE: Should never panic with these hardcoded lengths.
-        hkdf::sha512::derive_key(&[], sk, Some(&m2), &mut okm_out).unwrap();
+        Hkdf::<SHA384>::derive_key(&[], sk, Some(&m2), &mut okm_out).unwrap();
         ak.copy_from_slice(&okm_out[..32]);
 
         let cipher = Aes256Ctr128LE::new(&ek.into(), &n2.into());
         // NOTE: Should never panic with these hardcoded lengths.
-        let mk = MacKey::from_slice(&ak).unwrap();
+        let mk = MacKey::try_from(&ak).unwrap();
 
         Ok((cipher, mk))
     }
@@ -186,7 +263,7 @@ impl LocalToken {
         let mut concat = vec![0u8; concat_len];
         concat[..32].copy_from_slice(nonce);
         concat[32..32 + ciphertext.len()].copy_from_slice(ciphertext.as_slice());
-        concat[concat_len - V5::LOCAL_TAG..].copy_from_slice(tag.unprotected_as_bytes());
+        concat[concat_len - V5::LOCAL_TAG..].copy_from_slice(tag.unprotected_as_ref());
 
         let token_no_footer = format!("{}{}", Self::HEADER, encode_b64(concat)?);
 
@@ -209,7 +286,7 @@ impl LocalToken {
         }
 
         let mut n = [0u8; V5::LOCAL_NONCE];
-        getrandom::getrandom(&mut n)?;
+        getrandom::fill(&mut n)?;
 
         Self::encrypt_with_nonce(secret_key, &n, message, footer, implicit_assert)
     }
@@ -239,7 +316,7 @@ impl LocalToken {
         let (mut cipher_ctx, hmac_key) = Self::key_split(secret_key.as_bytes(), &n)?;
 
         let pre_auth = pae::pae(&[Self::HEADER.as_bytes(), n.as_ref(), c, f, i])?;
-        let expected_tag = Tag::from_slice(t).map_err(|_| Error::TokenValidation)?;
+        let expected_tag = Tag::try_from(t).map_err(|_| Error::TokenValidation)?;
         HmacSha384::verify(&expected_tag, &hmac_key, pre_auth.as_slice())
             .map_err(|_| Error::TokenValidation)?;
 

@@ -1,3 +1,10 @@
+### 0.9.0
+
+__Date:__ TBD.
+- Add support for PASETO v5/v6 post-quantumn verions.
+- (BREAKING) `pasetors::local` and `pasetors::public` now use version 6 (previously 4).
+
+
 ### 0.8.1
 
 __Date:__ August 30, 2026.

@@ -1,7 +1,5 @@
 #![cfg_attr(docsrs, doc(cfg(feature = "v6")))]
 
-//! This is an implementation of the [version 6 specification of PASETO](TODO).
-
 use core::convert::TryFrom;
 use core::marker::PhantomData;
 
@@ -19,21 +17,21 @@ use blake2b::SecretKey as AuthKey;
 use orion::hazardous::mac::blake2b;
 use orion::hazardous::mac::blake2b::Blake2b;
 use orion::hazardous::stream::xchacha20;
-use subtle::ConstantTimeEq;
 use xchacha20::Nonce as EncNonce;
 use xchacha20::SecretKey as EncKey;
 
-use slh_dsa::{Sha2_128s, SigningKey, VerifyingKey};
+use orion::KP;
+use orion::hazardous::dsa::mldsa44;
 
 #[derive(Debug, PartialEq, Eq, Clone)]
-/// Version 4 of the PASETO spec.
+/// Version 6 of the PASETO spec.
 pub struct V6;
 
 impl Version for V6 {
     const LOCAL_KEY: usize = 32;
-    const SECRET_KEY: usize = 64;
+    const SECRET_KEY: usize = 32;
     const PUBLIC_KEY: usize = 1312;
-    const PUBLIC_SIG: usize = 7856;
+    const PUBLIC_SIG: usize = 2420;
     const LOCAL_NONCE: usize = 32;
     const LOCAL_TAG: usize = 32;
     const PUBLIC_HEADER: &'static str = "v6.public.";
@@ -54,6 +52,8 @@ impl Version for V6 {
             return Err(Error::Key);
         }
 
+        // TODO: Add Orion's key checks for FIPS here?
+
         Ok(())
     }
 
@@ -61,6 +61,8 @@ impl Version for V6 {
         if key_bytes.len() != Self::PUBLIC_KEY {
             return Err(Error::Key);
         }
+
+        // TODO: Add Orion's key checks for FIPS here?
 
         Ok(())
     }
@@ -70,19 +72,24 @@ impl TryFrom<&AsymmetricSecretKey<V6>> for AsymmetricPublicKey<V6> {
     type Error = Error;
 
     fn try_from(value: &AsymmetricSecretKey<V6>) -> Result<Self, Self::Error> {
-        let sk =
-            SigningKey::<Sha2_128s>::try_from(secret_key.as_bytes()).map_err(|_| Error::Key)?;
+        let seed = mldsa44::Seed::try_from(value.as_bytes()).map_err(|_| Error::Key)?;
+        let kp = mldsa44::KeyPair::new(seed).map_err(|_| Error::Key)?;
 
-        AsymmetricPublicKey::<V6>::from(&sk.verifying_key().to_bytes())
+        AsymmetricPublicKey::<V6>::from(kp.public().as_ref())
     }
 }
 
 impl Generate<AsymmetricKeyPair<V6>, V6> for AsymmetricKeyPair<V6> {
     fn generate() -> Result<AsymmetricKeyPair<V6>, Error> {
-        let key = SigningKey::<Sha2_128s>::new(&mut OsRng);
+        let mut rng_bytes = vec![0u8; V6::SECRET_KEY];
+        getrandom::fill(&mut rng_bytes)?;
+        let seed = mldsa44::Seed::try_from(rng_bytes.as_slice()).map_err(|_| Error::Key)?;
+        let kp = mldsa44::KeyPair::new(seed).map_err(|_| Error::Key)?;
 
-        let public = AsymmetricPublicKey::<V6>::from(key.verifying_key().to_bytes())?;
-        let secret = AsymmetricSecretKey::<V6>::from(key.to_bytes().as_slice())?;
+        let secret = AsymmetricSecretKey::<V6>::from(kp.seed().unprotected_as_ref())
+            .map_err(|_| Error::KeyGeneration)?;
+        let public = AsymmetricPublicKey::<V6>::from(kp.public().as_ref())
+            .map_err(|_| Error::KeyGeneration)?;
 
         Ok(Self { public, secret })
     }
@@ -92,7 +99,7 @@ impl Generate<SymmetricKey<V6>, V6> for SymmetricKey<V6> {
     fn generate() -> Result<SymmetricKey<V6>, Error> {
         let mut rng_bytes = vec![0u8; V6::LOCAL_KEY];
         V6::validate_local_key(&rng_bytes)?;
-        getrandom::getrandom(&mut rng_bytes)?;
+        getrandom::fill(&mut rng_bytes)?;
 
         Ok(Self {
             bytes: rng_bytes,
@@ -119,25 +126,21 @@ impl PublicToken {
             return Err(Error::EmptyPayload);
         }
 
-        let sk =
-            SigningKey::<Sha2_128s>::try_from(secret_key.as_bytes()).map_err(|_| Error::Key)?;
+        let seed = mldsa44::Seed::try_from(secret_key.as_bytes()).map_err(|_| Error::Key)?;
+        let kp = mldsa44::KeyPair::new(seed).map_err(|_| Error::Key)?;
+        debug_assert_eq!(kp.public().len(), V6::PUBLIC_KEY);
 
         let f = footer.unwrap_or(&[]);
         let i = implicit_assert.unwrap_or(&[]);
-        let m2 = pae::pae(&[
-            sk.verifying_key().as_bytes(),
-            Self::HEADER.as_bytes(),
-            message,
-            f,
-            i,
-        ])?;
+        let m2 = pae::pae(&[kp.public().as_ref(), Self::HEADER.as_bytes(), message, f, i])?;
 
-        // TODO: Is it supposed to be deterministic sigs or randomized??
-        let sig = sk.sign(m2);
-
-        let mut m_sig: Vec<u8> = Vec::from(message);
-        m_sig.extend_from_slice(sig.as_ref());
-
+        // TODO: According to spec both hedged/randomized and deterministic is allowed
+        // Deterministic is probably needed for test vectors, but should the ehdged be preferred?
+        let m_sig = kp
+            .private()
+            .sign_deterministic(&m2, &[])
+            .map_err(|_| Error::Signing)?;
+        debug_assert_eq!(m_sig.as_ref().len(), V6::PUBLIC_SIG);
         let token_no_footer = format!("{}{}", Self::HEADER, encode_b64(m_sig)?);
 
         if f.is_empty() {
@@ -157,27 +160,25 @@ impl PublicToken {
         footer: Option<&[u8]>,
         implicit_assert: Option<&[u8]>,
     ) -> Result<TrustedToken, Error> {
+        // TODO: Handle this requirement: https://github.com/paseto-standard/paseto-spec/blob/master/docs/01-Protocol-Versions/Version6.md#token-parsing-and-footer-handling
         validate_footer_untrusted_token(token, footer)?;
 
         let f = token.untrusted_footer();
         let i = implicit_assert.unwrap_or(&[]);
         let sm = token.untrusted_message();
         let m = token.untrusted_payload();
-        let s = sm[m.len()..m.len() + V6::PUBLIC_SIG].as_ref();
+        let s = mldsa44::Signature::try_from(sm[m.len()..m.len() + V6::PUBLIC_SIG].as_ref())
+            .map_err(|_| Error::TokenValidation)?;
 
         let m2 = pae::pae(&[public_key.as_bytes(), Self::HEADER.as_bytes(), m, f, i])?;
-        let pk =
-            VerifyingKey::<Sha2_128s>::try_from(public_key.as_bytes()).map_err(|_| Error::Key)?;
 
-        debug_assert!(s.len() == V6::PUBLIC_SIG);
-        // If the below fails, it is an invalid signature.
-        let sig = Signature::<Sha2_128s>::try_from(s).map_err(|_| Error::TokenValidation)?;
+        let verifying_key =
+            mldsa44::VerifyingKey::try_from(public_key.as_bytes()).map_err(|_| Error::Key)?;
+        verifying_key
+            .verify(&m2, &[], &s)
+            .map_err(|_| Error::TokenValidation)?;
 
-        if pk.verify(m2, &sig).is_ok() {
-            TrustedToken::_new(Self::HEADER, m, f, i)
-        } else {
-            Err(Error::TokenValidation)
-        }
+        TrustedToken::_new(Self::HEADER, m, f, i)
     }
 }
 
@@ -194,8 +195,8 @@ impl LocalToken {
     /// Domain separator for key-splitting the authentication key (24 in length as bytes).
     const DOMAIN_SEPARATOR_AUTH: &'static str = "paseto-auth-key-for-aead";
 
-    const M1_LEN: usize = V6::LOCAL_NONCE + Self::DOMAIN_SEPARATOR_ENC.as_bytes().len();
-    const M2_LEN: usize = V6::LOCAL_NONCE + Self::DOMAIN_SEPARATOR_AUTH.as_bytes().len();
+    const M1_LEN: usize = V6::LOCAL_NONCE + Self::DOMAIN_SEPARATOR_ENC.len();
+    const M2_LEN: usize = V6::LOCAL_NONCE + Self::DOMAIN_SEPARATOR_AUTH.len();
 
     /// Split the user-provided secret key into keys used for encryption and authentication.
     fn key_split(sk: &[u8], n: &[u8]) -> Result<(EncKey, EncNonce, AuthKey), Error> {
@@ -210,17 +211,16 @@ impl LocalToken {
         m2[..24].copy_from_slice(Self::DOMAIN_SEPARATOR_AUTH.as_bytes());
         m2[24..].copy_from_slice(n);
 
-        let sk = blake2b::SecretKey::from_slice(sk).unwrap();
+        let sk = blake2b::SecretKey::try_from(sk).unwrap();
         let mut b2_ctx = Blake2b::new(&sk, 56).unwrap();
         b2_ctx.update(&m1).unwrap();
         let tmp = b2_ctx.finalize().unwrap();
-        let enc_key = EncKey::from_slice(&tmp.unprotected_as_bytes()[..32]).unwrap();
-        let n2 = EncNonce::from_slice(&tmp.unprotected_as_bytes()[32..]).unwrap();
+        let enc_key = EncKey::try_from(&tmp.unprotected_as_ref()[..32]).unwrap();
+        let n2 = EncNonce::try_from(&tmp.unprotected_as_ref()[32..]).unwrap();
 
         b2_ctx = Blake2b::new(&sk, V6::LOCAL_TAG).unwrap();
         b2_ctx.update(&m2).unwrap();
-        let auth_key =
-            AuthKey::from_slice(b2_ctx.finalize().unwrap().unprotected_as_bytes()).unwrap();
+        let auth_key = AuthKey::try_from(b2_ctx.finalize().unwrap().unprotected_as_ref()).unwrap();
 
         Ok((enc_key, n2, auth_key))
     }
@@ -239,8 +239,9 @@ impl LocalToken {
 
         let (enc_key, n2, auth_key) = Self::key_split(secret_key.as_bytes(), nonce)?;
 
-        let mut ciphertext = vec![0u8; message.len()];
-        xchacha20::encrypt(&enc_key, &n2, 0, message, &mut ciphertext)
+        let mut ciphertext = message.to_vec();
+        let mut ctx = xchacha20::XChaCha20::new(&enc_key, &n2);
+        ctx.xor_keystream_into(&mut ciphertext)
             .map_err(|_| Error::Encryption)?;
         let pre_auth = pae::pae(&[Self::HEADER.as_bytes(), nonce, ciphertext.as_slice(), f, i])?;
 
@@ -258,7 +259,7 @@ impl LocalToken {
         let mut concat = vec![0u8; concat_len];
         concat[..32].copy_from_slice(nonce);
         concat[32..32 + ciphertext.len()].copy_from_slice(ciphertext.as_slice());
-        concat[concat_len - V6::LOCAL_TAG..].copy_from_slice(tag.unprotected_as_bytes());
+        concat[concat_len - V6::LOCAL_TAG..].copy_from_slice(tag.unprotected_as_ref());
 
         let token_no_footer = format!("{}{}", Self::HEADER, encode_b64(concat)?);
 
@@ -281,7 +282,7 @@ impl LocalToken {
         }
 
         let mut n = [0u8; V6::LOCAL_NONCE];
-        getrandom::getrandom(&mut n)?;
+        getrandom::fill(&mut n)?;
 
         Self::encrypt_with_nonce(secret_key, &n, message, footer, implicit_assert)
     }
@@ -311,12 +312,14 @@ impl LocalToken {
         let (enc_key, n2, auth_key) = Self::key_split(secret_key.as_bytes(), &n)?;
 
         let pre_auth = pae::pae(&[Self::HEADER.as_bytes(), n.as_ref(), c, f, i])?;
-        let expected_tag = blake2b::Tag::from_slice(t).map_err(|_| Error::TokenValidation)?;
+        let expected_tag = blake2b::Tag::try_from(t).map_err(|_| Error::TokenValidation)?;
         Blake2b::verify(&expected_tag, &auth_key, 32, pre_auth.as_slice())
             .map_err(|_| Error::TokenValidation)?;
 
-        let mut out = vec![0u8; c.len()];
-        xchacha20::decrypt(&enc_key, &n2, 0, c, &mut out).map_err(|_| Error::TokenValidation)?;
+        let mut out = c.to_vec();
+        let mut ctx = xchacha20::XChaCha20::new(&enc_key, &n2);
+        ctx.xor_keystream_into(&mut out)
+            .map_err(|_| Error::TokenValidation)?;
 
         TrustedToken::_new(Self::HEADER, &out, f, i)
     }

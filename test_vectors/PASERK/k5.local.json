@@ -1,0 +1,106 @@
+{
+  "name": "PASERK k5.local Test Vectors",
+  "tests": [
+    {
+      "name": "k5.local-1",
+      "expect-fail": false,
+      "key": "4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c",
+      "paserk": "k5.local.TExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTEw"
+    },
+    {
+      "name": "k5.local-2",
+      "expect-fail": false,
+      "key": "0000000000000000000000000000000000000000000000000000000000000000",
+      "paserk": "k5.local.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    },
+    {
+      "name": "k5.local-3",
+      "expect-fail": false,
+      "key": "707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f",
+      "paserk": "k5.local.cHFyc3R1dnd4eXp7fH1-f4CBgoOEhYaHiImKi4yNjo8"
+    },
+    {
+      "name": "k5.local-4",
+      "expect-fail": false,
+      "key": "707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e90",
+      "paserk": "k5.local.cHFyc3R1dnd4eXp7fH1-f4CBgoOEhYaHiImKi4yNjpA"
+    },
+    {
+      "name": "k5.local-fail-1",
+      "expect-fail": true,
+      "key": null,
+      "paserk": "k5.local.",
+      "comment": "Invalid decoded key length."
+    },
+    {
+      "name": "k5.local-fail-2",
+      "expect-fail": true,
+      "key": null,
+      "paserk": "k5.local.TExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTA",
+      "comment": "Invalid decoded key length."
+    },
+    {
+      "name": "k5.local-fail-3",
+      "expect-fail": true,
+      "key": null,
+      "paserk": "k5.local.TExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTEwA",
+      "comment": "Invalid decoded key length."
+    },
+    {
+      "name": "k5.local-fail-4",
+      "expect-fail": true,
+      "key": null,
+      "paserk": "k5.local.TExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTA",
+      "comment": "Invalid decoded key length."
+    },
+    {
+      "name": "k5.local-fail-5",
+      "expect-fail": true,
+      "key": null,
+      "paserk": "k6.local.TExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTEw",
+      "comment": "Implementations MUST NOT accept a PASERK of the wrong version."
+    },
+    {
+      "name": "k5.local-fail-6",
+      "expect-fail": true,
+      "key": null,
+      "paserk": "k6.local.TExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTEw",
+      "comment": "Valid PASERK of the wrong version."
+    },
+    {
+      "name": "k5.local-fail-7",
+      "expect-fail": true,
+      "key": null,
+      "paserk": "k5.secret.TExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTEw",
+      "comment": "Incorrect PASERK type."
+    },
+    {
+      "name": "k5.local-fail-8",
+      "expect-fail": true,
+      "key": null,
+      "paserk": "k5.secret.U1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1M",
+      "comment": "Valid PASERK of the wrong type."
+    },
+    {
+      "name": "k5.local-fail-9",
+      "expect-fail": true,
+      "key": null,
+      "paserk": "k5.local.TExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTEw*",
+      "comment": "Invalid Base64url character."
+    },
+    {
+      "name": "k5.local-fail-10",
+      "expect-fail": true,
+      "key": null,
+      "paserk": "k5.local.TExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTEw=",
+      "comment": "Padded Base64url is forbidden."
+    },
+    {
+      "name": "k5.local-fail-11",
+      "expect-fail": true,
+      "key": null,
+      "paserk": "k5.local.TExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTEw.AA",
+      "comment": "Extra PASERK component."
+    }
+  ]
+}
