@@ -69,8 +69,12 @@ pub(crate) mod tests {
         pub(crate) name: String,
         #[serde(rename(deserialize = "expect-fail"))]
         pub(crate) expect_fail: bool,
+
+        // .local
         pub(crate) key: Option<String>,
         pub(crate) nonce: Option<String>,
+
+        // .public
         #[serde(rename(deserialize = "public-key"))]
         pub(crate) public_key: Option<String>,
         #[serde(rename(deserialize = "secret-key"))]
@@ -81,6 +85,9 @@ pub(crate) mod tests {
         pub(crate) public_key_pem: Option<String>,
         #[serde(rename(deserialize = "secret-key-pem"))]
         pub(crate) secret_key_pem: Option<String>,
+        #[serde(rename(deserialize = "signing-randomness"))]
+        pub(crate) signing_randomness: Option<String>,
+
         pub(crate) token: String,
         pub(crate) payload: Option<Value>,
         pub(crate) footer: String,

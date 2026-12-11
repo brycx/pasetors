@@ -1,6 +1,6 @@
 [package]
 name = "pasetors"
-version = "0.8.1"
+version = "0.9.0"
 authors = ["brycx <brycx@protonmail.com>"]
 edition = "2024"
 description = "PASETO: Platform-Agnostic Security Tokens (in Rust)"
@@ -78,11 +78,21 @@ optional = true
 version = "1.0"
 optional = true
 
+[dependencies.aes]
+version = "0.8.4"
+optional = true
+
+[dependencies.ctr]
+version = "0.9.2"
+optional = true
+
 [features]
-default = ["std", "v4", "paserk"]
+default = ["std","paserk","v6"]
 serde = ["dep:serde", "dep:serde_derive"]
 std = ["serde_json", "time", "regex"]
 v2 = ["orion", "ed25519-compact"]
 v3 = ["p384", "sha2"]
 v4 = ["orion", "ed25519-compact"]
+v5 = ["orion", "aes", "ctr"]
+v6 = ["orion"]
 paserk = ["orion"]

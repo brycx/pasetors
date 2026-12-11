@@ -1,0 +1,43 @@
+{
+  "name": "PASERK k6.lid Test Vectors",
+  "tests": [
+    {
+      "name": "k6.lid-1",
+      "expect-fail": false,
+      "key": "4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c",
+      "paserk": "k6.lid.Da-SCvluCLojRSgpRvMFOjFWwHHDfma2y15sxfz3lD_I"
+    },
+    {
+      "name": "k6.lid-2",
+      "expect-fail": false,
+      "key": "0000000000000000000000000000000000000000000000000000000000000000",
+      "paserk": "k6.lid.nD-_Uk2ZY-Loy32F4B9td5HUqJ3OSzSDtHtG77b1-8N6"
+    },
+    {
+      "name": "k6.lid-3",
+      "expect-fail": false,
+      "key": "707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f",
+      "paserk": "k6.lid.dTDJyGRC3cHjtBRKIcIxooBYFvXvxMxnnXKMmgegTRn8"
+    },
+    {
+      "name": "k6.lid-4",
+      "expect-fail": false,
+      "key": "707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e90",
+      "paserk": "k6.lid.90uOcBkA-eWXKhMryAoiHRY4aHVJFn7uuKcoBFAoZQ7g"
+    },
+    {
+      "name": "k6.lid-fail-1",
+      "expect-fail": true,
+      "key": "4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c",
+      "paserk": null,
+      "comment": "Keys with an invalid length must fail to serialize before calculating an ID."
+    },
+    {
+      "name": "k6.lid-fail-2",
+      "expect-fail": true,
+      "key": "4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c00",
+      "paserk": null,
+      "comment": "Keys with an invalid length must fail to serialize before calculating an ID."
+    }
+  ]
+}
