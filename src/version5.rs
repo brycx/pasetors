@@ -356,30 +356,12 @@ mod test_vectors {
         };
         let implicit_assert = test.implicit_assertion.as_bytes();
 
-        // TODO/NOTE(brycx): This assumption seems to have changed for these versions
-        // as there are mulitple test-vectors where payload is null and the token should still
-        // be valid.
         // payload is null when we expect failure
-        // if test.expect_fail {
-        //     if let Ok(ut) = UntrustedToken::<Local, V5>::try_from(&test.token) {
-        //         assert!(LocalToken::decrypt(&sk, &ut, footer, Some(implicit_assert)).is_err());
-        //     }
-
-        //     return;
-        // }
-
-        // TODO/NOTE(brycx): Until https://github.com/paseto-standard/test-vectors/issues/23
-        // has been clarified let's skip those that aren't valid JSON for now.
-        if let Some(paseto_payload) = test.payload.as_ref() {
-            if let Some(paseto_payload_str) = paseto_payload.as_str() {
-                if paseto_payload_str.is_empty() {
-                    return;
-                }
-                if serde_json::from_str::<Payload>(paseto_payload_str).is_err() {
-                    return;
-                }
+        if test.expect_fail {
+            if let Ok(ut) = UntrustedToken::<Local, V5>::try_from(&test.token) {
+                assert!(LocalToken::decrypt(&sk, &ut, footer, Some(implicit_assert)).is_err());
             }
-        } else {
+
             return;
         }
 
@@ -402,16 +384,16 @@ mod test_vectors {
         assert_eq!(trusted.implicit_assert(), implicit_assert);
 
         let parsed_claims = Claims::from_bytes(trusted.payload().as_bytes()).unwrap();
-        let test_vector_claims = serde_json::from_str::<Payload>(message).unwrap();
-
-        assert_eq!(
-            parsed_claims.get_claim("data").unwrap().as_str().unwrap(),
-            test_vector_claims.data,
-        );
-        assert_eq!(
-            parsed_claims.get_claim("exp").unwrap().as_str().unwrap(),
-            test_vector_claims.exp,
-        );
+        if let Ok(test_vector_claims) = serde_json::from_str::<Payload>(message) {
+            assert_eq!(
+                parsed_claims.get_claim("data").unwrap().as_str().unwrap(),
+                test_vector_claims.data,
+            );
+            assert_eq!(
+                parsed_claims.get_claim("exp").unwrap().as_str().unwrap(),
+                test_vector_claims.exp,
+            );
+        }
     }
 
     fn test_public(test: &PasetoTest) {
@@ -441,30 +423,12 @@ mod test_vectors {
             );
         }
 
-        // TODO/NOTE(brycx): This assumption seems to have changed for these versions
-        // as there are mulitple test-vectors where payload is null and the token should still
-        // be valid.
         // payload is null when we expect failure
-        // if test.expect_fail {
-        //     if let Ok(ut) = UntrustedToken::<Public, V5>::try_from(&test.token) {
-        //         assert!(PublicToken::verify(&pk, &ut, footer, Some(implicit_assert)).is_err());
-        //     }
-
-        //     return;
-        // }
-
-        // TODO/NOTE(brycx): Until https://github.com/paseto-standard/test-vectors/issues/23
-        // has been clarified let's skip those that aren't valid JSON for now.
-        if let Some(paseto_payload) = test.payload.as_ref() {
-            if let Some(paseto_payload_str) = paseto_payload.as_str() {
-                if paseto_payload_str.is_empty() {
-                    return;
-                }
-                if serde_json::from_str::<Payload>(paseto_payload_str).is_err() {
-                    return;
-                }
+        if test.expect_fail {
+            if let Ok(ut) = UntrustedToken::<Public, V5>::try_from(&test.token) {
+                assert!(PublicToken::verify(&pk, &ut, footer, Some(implicit_assert)).is_err());
             }
-        } else {
+
             return;
         }
 
@@ -480,6 +444,18 @@ mod test_vectors {
         assert_eq!(trusted.footer(), test.footer.as_bytes());
         assert_eq!(trusted.header(), PublicToken::HEADER);
         assert_eq!(trusted.implicit_assert(), implicit_assert);
+
+        let parsed_claims = Claims::from_bytes(trusted.payload().as_bytes()).unwrap();
+        if let Ok(test_vector_claims) = serde_json::from_str::<Payload>(message) {
+            assert_eq!(
+                parsed_claims.get_claim("data").unwrap().as_str().unwrap(),
+                test_vector_claims.data,
+            );
+            assert_eq!(
+                parsed_claims.get_claim("exp").unwrap().as_str().unwrap(),
+                test_vector_claims.exp,
+            );
+        }
     }
 
     #[test]
