@@ -330,150 +330,83 @@ impl LocalToken {
 #[cfg(test)]
 #[cfg(feature = "std")]
 mod test_vectors {
+    crate::common::tests::test_vectors_local_public!(V5, "./test_vectors/v5.json");
+}
 
-    use hex;
-
+#[cfg(test)]
+mod test_tokens {
     use super::*;
-    use core::convert::TryFrom;
-    use std::fs::File;
-    use std::io::BufReader;
+    use crate::common::tests::{test_local_tokens, test_public_tokens, test_spec_conformance};
 
-    use crate::claims::Claims;
-    use crate::common::tests::*;
+    pub(crate) const TEST_LOCAL_SK_BYTES: [u8; 32] = [
+        112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129,
+        130, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 143,
+    ];
 
-    fn test_local(test: &PasetoTest) {
-        debug_assert!(test.nonce.is_some());
-        debug_assert!(test.key.is_some());
+    /// ML-DSA seed.
+    pub(crate) const TEST_SK_BYTES: [u8; 32] = [
+        180, 203, 251, 67, 223, 76, 226, 16, 114, 125, 149, 62, 74, 113, 51, 7, 250, 25, 187, 125,
+        159, 133, 4, 20, 56, 217, 225, 27, 148, 42, 55, 116,
+    ];
 
-        let sk =
-            SymmetricKey::<V5>::from(&hex::decode(test.key.as_ref().unwrap()).unwrap()).unwrap();
+    /// Fixed nonce used to create a deterministic, valid local token.
+    const TEST_NONCE: [u8; V5::LOCAL_NONCE] = [42u8; V5::LOCAL_NONCE];
 
-        let nonce = hex::decode(test.nonce.as_ref().unwrap()).unwrap();
-        let footer: Option<&[u8]> = if test.footer.is_empty() {
-            None
-        } else {
-            Some(test.footer.as_bytes())
-        };
-        let implicit_assert = test.implicit_assertion.as_bytes();
+    const MESSAGE: &str =
+        "{\"data\":\"this is a signed message\",\"exp\":\"2022-01-01T00:00:00+00:00\"}";
+    const LOCAL_MESSAGE: &str = MESSAGE;
+    const FOOTER: &str = "{\"kid\":\"zVhMiPBP9fRf2snEcT7gFTioeA9COcNy9DfgL1W60haN\"}";
 
-        // payload is null when we expect failure
-        if test.expect_fail {
-            if let Ok(ut) = UntrustedToken::<Local, V5>::try_from(&test.token) {
-                assert!(LocalToken::decrypt(&sk, &ut, footer, Some(implicit_assert)).is_err());
-            }
-
-            return;
-        }
-
-        let message = test.payload.as_ref().unwrap().as_str().unwrap();
-        let actual = LocalToken::encrypt_with_nonce(
-            &sk,
-            &nonce,
-            message.as_bytes(),
-            footer,
-            Some(implicit_assert),
-        )
-        .unwrap();
-        assert_eq!(actual, test.token, "Failed {:?}", test.name);
-
-        let ut = UntrustedToken::<Local, V5>::try_from(&test.token).unwrap();
-        let trusted = LocalToken::decrypt(&sk, &ut, footer, Some(implicit_assert)).unwrap();
-        assert_eq!(trusted.payload(), message, "Failed {:?}", test.name);
-        assert_eq!(trusted.footer(), test.footer.as_bytes());
-        assert_eq!(trusted.header(), LocalToken::HEADER);
-        assert_eq!(trusted.implicit_assert(), implicit_assert);
-
-        let parsed_claims = Claims::from_bytes(trusted.payload().as_bytes()).unwrap();
-        if let Ok(test_vector_claims) = serde_json::from_str::<Payload>(message) {
-            assert_eq!(
-                parsed_claims.get_claim("data").unwrap().as_str().unwrap(),
-                test_vector_claims.data,
-            );
-            assert_eq!(
-                parsed_claims.get_claim("exp").unwrap().as_str().unwrap(),
-                test_vector_claims.exp,
-            );
-        }
+    fn test_local_sk() -> SymmetricKey<V5> {
+        SymmetricKey::<V5>::from(&TEST_LOCAL_SK_BYTES).unwrap()
     }
 
-    fn test_public(test: &PasetoTest) {
-        debug_assert!(test.public_key.is_some());
-        debug_assert!(test.secret_key.is_some());
-
-        let sk = AsymmetricSecretKey::<V5>::from(
-            &hex::decode(test.secret_key.as_ref().unwrap()).unwrap(),
-        )
-        .unwrap();
-        let pk = AsymmetricPublicKey::<V5>::from(
-            &hex::decode(test.public_key.as_ref().unwrap()).unwrap(),
-        )
-        .unwrap();
-        let footer: Option<&[u8]> = if test.footer.is_empty() {
-            None
-        } else {
-            Some(test.footer.as_bytes())
-        };
-        let implicit_assert = test.implicit_assertion.as_bytes();
-        if !test.expect_fail {
-            assert_eq!(
-                &AsymmetricPublicKey::<V5>::try_from(&sk).unwrap(),
-                &pk,
-                "Failed {:?}",
-                test.name
-            );
-        }
-
-        // payload is null when we expect failure
-        if test.expect_fail {
-            if let Ok(ut) = UntrustedToken::<Public, V5>::try_from(&test.token) {
-                assert!(PublicToken::verify(&pk, &ut, footer, Some(implicit_assert)).is_err());
-            }
-
-            return;
-        }
-
-        let message = test.payload.as_ref().unwrap().as_str().unwrap();
-
-        let actual =
-            PublicToken::sign(&sk, message.as_bytes(), footer, Some(implicit_assert)).unwrap();
-        assert_eq!(actual, test.token, "Failed {:?}", test.name);
-        let ut = UntrustedToken::<Public, V5>::try_from(&test.token).unwrap();
-
-        let trusted = PublicToken::verify(&pk, &ut, footer, Some(implicit_assert)).unwrap();
-        assert_eq!(trusted.payload(), message);
-        assert_eq!(trusted.footer(), test.footer.as_bytes());
-        assert_eq!(trusted.header(), PublicToken::HEADER);
-        assert_eq!(trusted.implicit_assert(), implicit_assert);
-
-        let parsed_claims = Claims::from_bytes(trusted.payload().as_bytes()).unwrap();
-        if let Ok(test_vector_claims) = serde_json::from_str::<Payload>(message) {
-            assert_eq!(
-                parsed_claims.get_claim("data").unwrap().as_str().unwrap(),
-                test_vector_claims.data,
-            );
-            assert_eq!(
-                parsed_claims.get_claim("exp").unwrap().as_str().unwrap(),
-                test_vector_claims.exp,
-            );
-        }
+    pub(crate) fn test_sk() -> AsymmetricSecretKey<V5> {
+        AsymmetricSecretKey::<V5>::from(&TEST_SK_BYTES).unwrap()
     }
 
-    #[test]
-    fn run_test_vectors() {
-        let path = "./test_vectors/v5.json";
-        let file = File::open(path).unwrap();
-        let reader = BufReader::new(file);
-        let tests: TestFile = serde_json::from_reader(reader).unwrap();
-
-        for t in tests.tests {
-            // v5.public
-            if t.public_key.is_some() {
-                test_public(&t);
-            }
-            // v5.local
-            if t.nonce.is_some() {
-                test_local(&t);
-            }
-        }
+    pub(crate) fn test_pk() -> AsymmetricPublicKey<V5> {
+        AsymmetricPublicKey::<V5>::try_from(&test_sk()).unwrap()
     }
+
+    /// A well-formed public key which does not belong to `test_sk()`.
+    fn bad_pk() -> AsymmetricPublicKey<V5> {
+        let other = AsymmetricSecretKey::<V5>::from(&[0u8; V5::SECRET_KEY]).unwrap();
+        AsymmetricPublicKey::<V5>::try_from(&other).unwrap()
+    }
+
+    fn valid_public_token() -> String {
+        PublicToken::sign(
+            &test_sk(),
+            MESSAGE.as_bytes(),
+            Some(FOOTER.as_bytes()),
+            None,
+        )
+        .unwrap()
+    }
+
+    fn valid_local_token() -> String {
+        LocalToken::encrypt_with_nonce(
+            &test_local_sk(),
+            &TEST_NONCE,
+            MESSAGE.as_bytes(),
+            Some(FOOTER.as_bytes()),
+            None,
+        )
+        .unwrap()
+    }
+
+    test_public_tokens!(V5, deterministic = true);
+    test_local_tokens!(V5);
+    test_spec_conformance!(V5);
+}
+
+#[cfg(test)]
+mod test_keys {
+    use super::*;
+    use crate::common::tests::{test_asymmetric_keys, test_symmetric_keys};
+    use crate::version5::test_tokens::{test_pk, test_sk};
+
+    test_asymmetric_keys!(V5);
+    test_symmetric_keys!(V5);
 }
