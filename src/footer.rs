@@ -26,15 +26,21 @@ impl Footer {
     pub const REGISTERED_CLAIMS: [&'static str; 2] = ["kid", "wpk"];
 
     /// All PASERK types that are (implemented in this library) unsafe in the footer.
-    pub const DISALLOWED_FOOTER: [&'static str; 8] = [
+    pub const DISALLOWED_FOOTER: [&'static str; 14] = [
         "k2.local.",
         "k4.local.",
+        "k5.local.",
+        "k6.local.",
         "k2.secret.",
         "k3.secret.",
         "k4.secret.",
+        "k5.secret.",
+        "k6.secret.",
         "k2.public.",
         "k3.public.",
         "k4.public.",
+        "k5.public.",
+        "k6.public.",
     ];
 
     /// See [PASETO docs] for the reason behind this limit.
@@ -254,8 +260,12 @@ mod tests {
         let kpv2 = AsymmetricKeyPair::<V2>::generate().unwrap();
         let kpv3 = AsymmetricKeyPair::<V3>::generate().unwrap();
         let kpv4 = AsymmetricKeyPair::<V4>::generate().unwrap();
+        let kpv5 = AsymmetricKeyPair::<V5>::generate().unwrap();
+        let kpv6 = AsymmetricKeyPair::<V6>::generate().unwrap();
         let skv2 = SymmetricKey::<V2>::generate().unwrap();
         let skv4 = SymmetricKey::<V4>::generate().unwrap();
+        let skv5 = SymmetricKey::<V5>::generate().unwrap();
+        let skv6 = SymmetricKey::<V6>::generate().unwrap();
 
         let mut buf = String::new();
         kpv2.secret.fmt(&mut buf).unwrap();
@@ -294,6 +304,30 @@ mod tests {
         assert!(footer.add_additional("custom", &buf).is_err());
 
         let mut buf = String::new();
+        kpv5.secret.fmt(&mut buf).unwrap();
+        assert!(footer.add_additional("wpk", &buf).is_err());
+        assert!(footer.add_additional("kid", &buf).is_err());
+        assert!(footer.add_additional("custom", &buf).is_err());
+
+        let mut buf = String::new();
+        kpv5.public.fmt(&mut buf).unwrap();
+        assert!(footer.add_additional("wpk", &buf).is_err());
+        assert!(footer.add_additional("kid", &buf).is_err());
+        assert!(footer.add_additional("custom", &buf).is_err());
+
+        let mut buf = String::new();
+        kpv6.secret.fmt(&mut buf).unwrap();
+        assert!(footer.add_additional("wpk", &buf).is_err());
+        assert!(footer.add_additional("kid", &buf).is_err());
+        assert!(footer.add_additional("custom", &buf).is_err());
+
+        let mut buf = String::new();
+        kpv6.public.fmt(&mut buf).unwrap();
+        assert!(footer.add_additional("wpk", &buf).is_err());
+        assert!(footer.add_additional("kid", &buf).is_err());
+        assert!(footer.add_additional("custom", &buf).is_err());
+
+        let mut buf = String::new();
         skv2.fmt(&mut buf).unwrap();
         assert!(footer.add_additional("wpk", &buf).is_err());
         assert!(footer.add_additional("kid", &buf).is_err());
@@ -301,6 +335,18 @@ mod tests {
 
         let mut buf = String::new();
         skv4.fmt(&mut buf).unwrap();
+        assert!(footer.add_additional("wpk", &buf).is_err());
+        assert!(footer.add_additional("kid", &buf).is_err());
+        assert!(footer.add_additional("custom", &buf).is_err());
+
+        let mut buf = String::new();
+        skv5.fmt(&mut buf).unwrap();
+        assert!(footer.add_additional("wpk", &buf).is_err());
+        assert!(footer.add_additional("kid", &buf).is_err());
+        assert!(footer.add_additional("custom", &buf).is_err());
+
+        let mut buf = String::new();
+        skv6.fmt(&mut buf).unwrap();
         assert!(footer.add_additional("wpk", &buf).is_err());
         assert!(footer.add_additional("kid", &buf).is_err());
         assert!(footer.add_additional("custom", &buf).is_err());
@@ -320,8 +366,12 @@ mod tests {
         let kpv2 = AsymmetricKeyPair::<V2>::generate().unwrap();
         let kpv3 = AsymmetricKeyPair::<V3>::generate().unwrap();
         let kpv4 = AsymmetricKeyPair::<V4>::generate().unwrap();
+        let kpv5 = AsymmetricKeyPair::<V5>::generate().unwrap();
+        let kpv6 = AsymmetricKeyPair::<V6>::generate().unwrap();
         let skv2 = SymmetricKey::<V2>::generate().unwrap();
         let skv4 = SymmetricKey::<V4>::generate().unwrap();
+        let skv5 = SymmetricKey::<V5>::generate().unwrap();
+        let skv6 = SymmetricKey::<V6>::generate().unwrap();
 
         let mut buf = String::new();
         let paserk_id = Id::from(&kpv2.secret);
@@ -378,6 +428,42 @@ mod tests {
         assert_eq!(footer.get_claim("kid").unwrap().as_str().unwrap(), buf);
 
         let mut buf = String::new();
+        let paserk_id = Id::from(&kpv5.secret);
+        paserk_id.fmt(&mut buf).unwrap();
+        assert!(footer.add_additional("kid", &buf).is_err());
+        assert!(footer.add_additional("custom", &buf).is_ok());
+        footer.key_id(&paserk_id);
+        assert!(footer.contains_claim("kid"));
+        assert_eq!(footer.get_claim("kid").unwrap().as_str().unwrap(), buf);
+
+        let mut buf = String::new();
+        let paserk_id = Id::from(&kpv5.public);
+        paserk_id.fmt(&mut buf).unwrap();
+        assert!(footer.add_additional("kid", &buf).is_err());
+        assert!(footer.add_additional("custom", &buf).is_ok());
+        footer.key_id(&paserk_id);
+        assert!(footer.contains_claim("kid"));
+        assert_eq!(footer.get_claim("kid").unwrap().as_str().unwrap(), buf);
+
+        let mut buf = String::new();
+        let paserk_id = Id::from(&kpv6.secret);
+        paserk_id.fmt(&mut buf).unwrap();
+        assert!(footer.add_additional("kid", &buf).is_err());
+        assert!(footer.add_additional("custom", &buf).is_ok());
+        footer.key_id(&paserk_id);
+        assert!(footer.contains_claim("kid"));
+        assert_eq!(footer.get_claim("kid").unwrap().as_str().unwrap(), buf);
+
+        let mut buf = String::new();
+        let paserk_id = Id::from(&kpv6.public);
+        paserk_id.fmt(&mut buf).unwrap();
+        assert!(footer.add_additional("kid", &buf).is_err());
+        assert!(footer.add_additional("custom", &buf).is_ok());
+        footer.key_id(&paserk_id);
+        assert!(footer.contains_claim("kid"));
+        assert_eq!(footer.get_claim("kid").unwrap().as_str().unwrap(), buf);
+
+        let mut buf = String::new();
         let paserk_id = Id::from(&skv2);
         paserk_id.fmt(&mut buf).unwrap();
         assert!(footer.add_additional("kid", &buf).is_err());
@@ -388,6 +474,24 @@ mod tests {
 
         let mut buf = String::new();
         let paserk_id = Id::from(&skv4);
+        paserk_id.fmt(&mut buf).unwrap();
+        assert!(footer.add_additional("kid", &buf).is_err());
+        assert!(footer.add_additional("custom", &buf).is_ok());
+        footer.key_id(&paserk_id);
+        assert!(footer.contains_claim("kid"));
+        assert_eq!(footer.get_claim("kid").unwrap().as_str().unwrap(), buf);
+
+        let mut buf = String::new();
+        let paserk_id = Id::from(&skv5);
+        paserk_id.fmt(&mut buf).unwrap();
+        assert!(footer.add_additional("kid", &buf).is_err());
+        assert!(footer.add_additional("custom", &buf).is_ok());
+        footer.key_id(&paserk_id);
+        assert!(footer.contains_claim("kid"));
+        assert_eq!(footer.get_claim("kid").unwrap().as_str().unwrap(), buf);
+
+        let mut buf = String::new();
+        let paserk_id = Id::from(&skv6);
         paserk_id.fmt(&mut buf).unwrap();
         assert!(footer.add_additional("kid", &buf).is_err());
         assert!(footer.add_additional("custom", &buf).is_ok());
