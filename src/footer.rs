@@ -247,13 +247,22 @@ mod tests {
     }
 
     #[test]
-    #[cfg(all(feature = "paserk", feature = "v2", feature = "v3", feature = "v4"))]
+    #[cfg(all(
+        feature = "paserk",
+        feature = "v2",
+        feature = "v3",
+        feature = "v4",
+        feature = "v5",
+        feature = "v6"
+    ))]
     fn err_on_disallowed_in_footer() {
         use crate::keys::{AsymmetricKeyPair, Generate, SymmetricKey};
         use crate::paserk::FormatAsPaserk;
         use crate::version2::V2;
         use crate::version3::V3;
         use crate::version4::V4;
+        use crate::version5::V5;
+        use crate::version6::V6;
 
         let mut footer = Footer::new();
 
@@ -353,13 +362,22 @@ mod tests {
     }
 
     #[test]
-    #[cfg(all(feature = "paserk", feature = "v2", feature = "v3", feature = "v4"))]
+    #[cfg(all(
+        feature = "paserk",
+        feature = "v2",
+        feature = "v3",
+        feature = "v4",
+        feature = "v5",
+        feature = "v6"
+    ))]
     fn kid_in_footer() {
         use crate::keys::{AsymmetricKeyPair, Generate, SymmetricKey};
         use crate::paserk::{FormatAsPaserk, Id};
         use crate::version2::V2;
         use crate::version3::V3;
         use crate::version4::V4;
+        use crate::version5::V5;
+        use crate::version6::V6;
 
         let mut footer = Footer::new();
 
