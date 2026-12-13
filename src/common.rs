@@ -29,21 +29,18 @@ pub(crate) fn decode_b64<T: AsRef<[u8]>>(encoded: T) -> Result<Vec<u8>, Error> {
     Ok(ret)
 }
 
-/// If a footer is present, this is validated against the supplied.
+/// If expected footer is supplied, compare with the actual footer.
+/// Actual footer is empty string if the token has none: e.g. header.payload
+/// Thus, supplying Some(b"") here, only matches a token without a footer.
 pub(crate) fn validate_footer_untrusted_token<T: Purpose<V>, V: Version>(
     token: &UntrustedToken<T, V>,
     footer: Option<&[u8]>,
 ) -> Result<(), Error> {
     // A known footer was supplied for comparison.
-    if let Some(known_footer) = footer {
-        if token.untrusted_footer().is_empty() {
-            // If one was supplied, one must exist in the untrusted.
-            return Err(Error::TokenValidation);
-        }
-
-        if !bool::from(known_footer.ct_eq(token.untrusted_footer())) {
-            return Err(Error::TokenValidation);
-        }
+    if let Some(known_footer) = footer
+        && !bool::from(known_footer.ct_eq(token.untrusted_footer()))
+    {
+        return Err(Error::TokenValidation);
     }
 
     Ok(())

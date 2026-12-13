@@ -150,6 +150,7 @@ impl Footer {
     /// Errors:
     /// - `string` does not decode as valid JSON
     /// - `string` top-most JSON object does not decode to a map
+    /// - TODO: `string` contains objects with duplicate key names
     /// - if any registered claims exist and they are not a `String`
     /// - Parsing JSON maps and arrays that are more than 128 layers deep
     /// - Maximum number of named keys is exceeded

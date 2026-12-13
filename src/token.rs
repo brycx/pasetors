@@ -239,6 +239,10 @@ impl<T: Purpose<V>, V: Version> TryFrom<&str> for UntrustedToken<T, V> {
             // Empty payload entirely
             return Err(Error::TokenFormat);
         }
+        if parts_split.len() == 4 && parts_split[3].is_empty() {
+            // Footer cannot be empty if present
+            return Err(Error::TokenFormat);
+        }
 
         let m_raw = common::decode_b64(parts_split[2])?;
         T::validate_token_message_len(&m_raw)?;
