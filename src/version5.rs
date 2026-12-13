@@ -245,7 +245,7 @@ impl LocalToken {
         let (mut cipher_ctx, hmac_key) = Self::key_split(secret_key.as_bytes(), nonce)?;
         let mut ciphertext = vec![0u8; message.len()];
         cipher_ctx
-            .apply_keystream_b2b(message, &mut ciphertext)
+            .try_apply_keystream_b2b(message, &mut ciphertext)
             .map_err(|_| Error::Encryption)?;
 
         let pre_auth = pae::pae(&[Self::HEADER.as_bytes(), nonce, ciphertext.as_slice(), f, i])?;
@@ -320,7 +320,7 @@ impl LocalToken {
 
         let mut out = vec![0u8; c.len()];
         cipher_ctx
-            .apply_keystream_b2b(c, &mut out)
+            .try_apply_keystream_b2b(c, &mut out)
             .map_err(|_| Error::TokenValidation)?;
 
         TrustedToken::_new(Self::HEADER, &out, f, i)
