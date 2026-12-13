@@ -6,15 +6,16 @@
 //! the [`local`] and [`public`] module. Using these modules means that validation of registered
 //! claims is handled automatically.
 //!
-//! If more control over the input is needed, and validation is handled manually, the [`version4`]/[`version2`]
-//! module provide a lower-level interface, where payloads are be provided as byte-slices.
+//! If more control over the input is needed, and validation is handled manually, the version modules
+//! (e.g. [`version6`], or `version2` through `version5` when their features are enabled) provide a
+//! lower-level interface, where payloads are be provided as byte-slices.
 //!
 //! NOTE: [`claims`], [`local`] and [`public`] modules are __only available with default-features enabled__.
 //! ## Creating and verifying public tokens
 //! ```rust
 //! use pasetors::claims::{Claims, ClaimsValidationRules};
 //! use pasetors::keys::{Generate, AsymmetricKeyPair, AsymmetricSecretKey, AsymmetricPublicKey};
-//! use pasetors::{public, Public, version4::V4};
+//! use pasetors::{public, Public, version6::V6};
 //! use pasetors::token::{UntrustedToken, TrustedToken};
 //! use core::convert::TryFrom;
 //!
@@ -24,7 +25,7 @@
 //! claims.add_additional("data", "A public, signed message")?;
 //!
 //! // Generate the keys and sign the claims.
-//! let kp = AsymmetricKeyPair::<V4>::generate()?;
+//! let kp = AsymmetricKeyPair::<V6>::generate()?;
 //! let pub_token = public::sign(&kp.secret, &claims, None, Some(b"implicit assertion"))?;
 //!
 //! // Decide how we want to validate the claims after verifying the token itself.
@@ -33,7 +34,7 @@
 //! // NOTE: Custom claims, defined through `add_additional()`, are not validated. This must be done
 //! // manually.
 //! let validation_rules = ClaimsValidationRules::new();
-//! let untrusted_token = UntrustedToken::<Public, V4>::try_from(&pub_token)?;
+//! let untrusted_token = UntrustedToken::<Public, V6>::try_from(&pub_token)?;
 //! let trusted_token = public::verify(&kp.public, &untrusted_token, &validation_rules, None, Some(b"implicit assertion"))?;
 //! assert_eq!(&claims, trusted_token.payload_claims().unwrap());
 //!
@@ -49,7 +50,7 @@
 //! ```rust
 //! use pasetors::claims::{Claims, ClaimsValidationRules};
 //! use pasetors::keys::{Generate, SymmetricKey};
-//! use pasetors::{local, Local, version4::V4};
+//! use pasetors::{local, Local, version6::V6};
 //! use pasetors::token::UntrustedToken;
 //! use core::convert::TryFrom;
 //!
@@ -59,7 +60,7 @@
 //! claims.add_additional("data", "A secret, encrypted message")?;
 //!
 //! // Generate the key and encrypt the claims.
-//! let sk = SymmetricKey::<V4>::generate()?;
+//! let sk = SymmetricKey::<V6>::generate()?;
 //! let token = local::encrypt(&sk, &claims, None, Some(b"implicit assertion"))?;
 //!
 //! // Decide how we want to validate the claims after verifying the token itself.
@@ -68,7 +69,7 @@
 //! // NOTE: Custom claims, defined through `add_additional()`, are not validated. This must be done
 //! // manually.
 //! let validation_rules = ClaimsValidationRules::new();
-//! let untrusted_token = UntrustedToken::<Local, V4>::try_from(&token)?;
+//! let untrusted_token = UntrustedToken::<Local, V6>::try_from(&token)?;
 //! let trusted_token = local::decrypt(&sk, &untrusted_token, &validation_rules, None, Some(b"implicit assertion"))?;
 //! assert_eq!(&claims, trusted_token.payload_claims().unwrap());
 //!
@@ -140,12 +141,12 @@
 //! use pasetors::claims::{Claims, ClaimsValidationRules};
 //! use pasetors::footer::Footer;
 //! use pasetors::keys::{Generate, AsymmetricKeyPair};
-//! use pasetors::{public, Public, version4::V4};
+//! use pasetors::{public, Public, version6::V6};
 //! use pasetors::token::UntrustedToken;
 //! use core::convert::TryFrom;
 //!
 //! // Generate the key used to later sign a token.
-//! let kp = AsymmetricKeyPair::<V4>::generate()?;
+//! let kp = AsymmetricKeyPair::<V6>::generate()?;
 //! // Serialize the public key to PASERK "pid".
 //! let mut pid = Id::from(&kp.public);
 //! // Add the "pid" to the "kid" claim of a footer.
@@ -159,7 +160,7 @@
 //! // If we receive a token that needs to be verified, we can still try to parse a Footer from it
 //! // as long one was used during creation, if we don't know it beforehand.
 //! let validation_rules = ClaimsValidationRules::new();
-//! let untrusted_token = UntrustedToken::<Public, V4>::try_from(&pub_token)?;
+//! let untrusted_token = UntrustedToken::<Public, V6>::try_from(&pub_token)?;
 //! let trusted_token = public::verify(&kp.public, &untrusted_token, &validation_rules, None, Some(b"implicit assertion"))?;
 //! let trusted_footer = Footer::try_from(&trusted_token)?;
 //!
@@ -174,14 +175,14 @@
 //! ```rust
 //! use pasetors::paserk::FormatAsPaserk;
 //! use pasetors::keys::{Generate, SymmetricKey};
-//! use pasetors::version4::V4;
+//! use pasetors::version6::V6;
 //! use core::convert::TryFrom;
 //!
 //! // Generate the key and serialize to and from PASERK.
-//! let sk = SymmetricKey::<V4>::generate()?;
+//! let sk = SymmetricKey::<V6>::generate()?;
 //! let mut paserk = String::new();
 //! sk.fmt(&mut paserk).unwrap();
-//! let sk = SymmetricKey::<V4>::try_from(paserk.as_str())?;
+//! let sk = SymmetricKey::<V6>::try_from(paserk.as_str())?;
 //!
 //! # Ok::<(), pasetors::errors::Error>(())
 //! ```
@@ -255,9 +256,9 @@ mod version;
 /// Public and local tokens.
 pub use token::{Local, Public};
 
-#[cfg_attr(docsrs, doc(cfg(all(feature = "std", feature = "v4"))))]
-#[cfg(all(feature = "std", feature = "v4"))]
-/// PASETO public tokens with [`version4`], using [`claims::Claims`].
+#[cfg_attr(docsrs, doc(cfg(all(feature = "std", feature = "v6"))))]
+#[cfg(all(feature = "std", feature = "v6"))]
+/// PASETO public tokens with [`version6`], using [`claims::Claims`].
 pub mod public {
     use super::*;
     use crate::claims::{Claims, ClaimsValidationRules};
@@ -265,23 +266,23 @@ pub mod public {
     use crate::footer::Footer;
     use crate::keys::{AsymmetricPublicKey, AsymmetricSecretKey};
     use crate::token::{TrustedToken, UntrustedToken};
-    use crate::version4::V4;
+    use crate::version6::V6;
 
-    /// Create a public token using the latest PASETO version (v4).
+    /// Create a public token using the latest PASETO version (v6).
     pub fn sign(
-        secret_key: &AsymmetricSecretKey<V4>,
+        secret_key: &AsymmetricSecretKey<V6>,
         message: &Claims,
         footer: Option<&Footer>,
         implicit_assert: Option<&[u8]>,
     ) -> Result<String, Error> {
         match footer {
-            Some(f) => version4::PublicToken::sign(
+            Some(f) => version6::PublicToken::sign(
                 secret_key,
                 message.to_string()?.as_bytes(),
                 Some(f.to_string()?.as_bytes()),
                 implicit_assert,
             ),
-            None => version4::PublicToken::sign(
+            None => version6::PublicToken::sign(
                 secret_key,
                 message.to_string()?.as_bytes(),
                 None,
@@ -290,23 +291,23 @@ pub mod public {
         }
     }
 
-    /// Verify a public token using the latest PASETO version (v4). If verification passes,
+    /// Verify a public token using the latest PASETO version (v6). If verification passes,
     /// validate the claims according to the `validation_rules`.
     pub fn verify(
-        public_key: &AsymmetricPublicKey<V4>,
-        token: &UntrustedToken<Public, V4>,
+        public_key: &AsymmetricPublicKey<V6>,
+        token: &UntrustedToken<Public, V6>,
         validation_rules: &ClaimsValidationRules,
         footer: Option<&Footer>,
         implicit_assert: Option<&[u8]>,
     ) -> Result<TrustedToken, Error> {
         let mut trusted_token = match footer {
-            Some(f) => version4::PublicToken::verify(
+            Some(f) => version6::PublicToken::verify(
                 public_key,
                 token,
                 Some(f.to_string()?.as_bytes()),
                 implicit_assert,
             )?,
-            None => version4::PublicToken::verify(public_key, token, None, implicit_assert)?,
+            None => version6::PublicToken::verify(public_key, token, None, implicit_assert)?,
         };
 
         let claims = Claims::from_string(trusted_token.payload())?;
@@ -317,9 +318,9 @@ pub mod public {
     }
 }
 
-#[cfg_attr(docsrs, doc(cfg(all(feature = "std", feature = "v4"))))]
-#[cfg(all(feature = "std", feature = "v4"))]
-/// PASETO local tokens with [`version4`], using [`claims::Claims`].
+#[cfg_attr(docsrs, doc(cfg(all(feature = "std", feature = "v6"))))]
+#[cfg(all(feature = "std", feature = "v6"))]
+/// PASETO local tokens with [`version6`], using [`claims::Claims`].
 pub mod local {
     use super::*;
     use crate::claims::{Claims, ClaimsValidationRules};
@@ -327,23 +328,23 @@ pub mod local {
     use crate::footer::Footer;
     use crate::keys::SymmetricKey;
     use crate::token::{TrustedToken, UntrustedToken};
-    use crate::version4::V4;
+    use crate::version6::V6;
 
-    /// Create a local token using the latest PASETO version (v4).
+    /// Create a local token using the latest PASETO version (v6).
     pub fn encrypt(
-        secret_key: &SymmetricKey<V4>,
+        secret_key: &SymmetricKey<V6>,
         message: &Claims,
         footer: Option<&Footer>,
         implicit_assert: Option<&[u8]>,
     ) -> Result<String, Error> {
         match footer {
-            Some(f) => version4::LocalToken::encrypt(
+            Some(f) => version6::LocalToken::encrypt(
                 secret_key,
                 message.to_string()?.as_bytes(),
                 Some(f.to_string()?.as_bytes()),
                 implicit_assert,
             ),
-            None => version4::LocalToken::encrypt(
+            None => version6::LocalToken::encrypt(
                 secret_key,
                 message.to_string()?.as_bytes(),
                 None,
@@ -352,23 +353,23 @@ pub mod local {
         }
     }
 
-    /// Verify a local token using the latest PASETO version (v4). If verification passes,
+    /// Verify a local token using the latest PASETO version (v6). If verification passes,
     /// validate the claims according to the `validation_rules`.
     pub fn decrypt(
-        secret_key: &SymmetricKey<V4>,
-        token: &UntrustedToken<Local, V4>,
+        secret_key: &SymmetricKey<V6>,
+        token: &UntrustedToken<Local, V6>,
         validation_rules: &ClaimsValidationRules,
         footer: Option<&Footer>,
         implicit_assert: Option<&[u8]>,
     ) -> Result<TrustedToken, Error> {
         let mut trusted_token = match footer {
-            Some(f) => version4::LocalToken::decrypt(
+            Some(f) => version6::LocalToken::decrypt(
                 secret_key,
                 token,
                 Some(f.to_string()?.as_bytes()),
                 implicit_assert,
             )?,
-            None => version4::LocalToken::decrypt(secret_key, token, None, implicit_assert)?,
+            None => version6::LocalToken::decrypt(secret_key, token, None, implicit_assert)?,
         };
 
         let claims = Claims::from_string(trusted_token.payload())?;
