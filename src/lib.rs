@@ -210,6 +210,10 @@ pub mod errors;
 mod common;
 
 #[cfg(feature = "std")]
+/// Extra utilities for working with JSON.
+pub mod jsonutil;
+
+#[cfg(feature = "std")]
 /// Claims for tokens and validation thereof.
 pub mod claims;
 

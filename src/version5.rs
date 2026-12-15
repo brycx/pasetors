@@ -161,7 +161,6 @@ impl PublicToken {
         footer: Option<&[u8]>,
         implicit_assert: Option<&[u8]>,
     ) -> Result<TrustedToken, Error> {
-        // TODO: Handle this requirement: https://github.com/paseto-standard/paseto-spec/blob/master/docs/01-Protocol-Versions/Version5.md#token-parsing-and-footer-handling
         validate_footer_untrusted_token(token, footer)?;
 
         let f = token.untrusted_footer();

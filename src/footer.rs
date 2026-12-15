@@ -163,7 +163,7 @@ impl Footer {
             return Err(Error::FooterParsing);
         }
 
-        self.list_of = serde_json::from_str(string).map_err(|_| Error::FooterParsing)?;
+        self.list_of = crate::jsonutil::parse_object(string).ok_or(Error::FooterParsing)?;
 
         Ok(())
     }

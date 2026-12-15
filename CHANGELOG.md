@@ -1,9 +1,15 @@
 ### 0.9.0
 
 __Date:__ TBD.
-- Add support for PASETO v5/v6 post-quantumn verions.
-- (BREAKING) `pasetors::local` and `pasetors::public` now use version 6 (previously 4).
 
+- (BREAKING) `pasetors::local` and `pasetors::public` now use version 6 (previously 4).
+- (BREAKING) `Footer::DISALLOWED_FOOTER` now also contains the `k5` and `k6` key types.
+- (BREAKING) Tokens with an empty footer component (`header.payload.`) are now rejected for all versions.
+- (BREAKING) `Claims` and `Footer` parsing now rejects JSON objects with duplicate key names, at any depth.
+- (BREAKING) `exp`, `nbf`, `iat` claims must use an uppercase `T` separator and uppercase `Z`.
+- Add support for PASETO v5/v6 post-quantumn verions. 
+- An explicitly empty expected footer (`Some(b"")`) now matches a token without a footer, instead of being rejected.
+- Fix panic in `AsymmetricSecretKey::<V2>`/`<V4>` construction (including PASERK parsing) if seed is all-zero.
 
 ### 0.8.1
 

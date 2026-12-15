@@ -252,8 +252,7 @@ impl Claims {
     /// - if any registered claims exist and they are not a `String`
     /// - if `exp`, `nbf` or `iat` exist and they cannot be parsed as `DateTime`
     pub fn from_string(string: &str) -> Result<Self, Error> {
-        let list_of: HashMap<String, Value> =
-            serde_json::from_str(string).map_err(|_| Error::ClaimInvalidJson)?;
+        let list_of = crate::jsonutil::parse_object(string).ok_or(Error::ClaimInvalidJson)?;
 
         // Validate any possible registered claims for their type
         for registered_claim in Self::REGISTERED_CLAIMS {

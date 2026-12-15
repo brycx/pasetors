@@ -52,7 +52,7 @@ impl Version for V4 {
         }
 
         let seed = Seed::from_slice(&key_bytes[..32]).map_err(|_| Error::Key)?;
-        let kp = KeyPair::from_seed(seed);
+        let kp = KeyPair::try_from_seed(seed).map_err(|_| Error::Key)?;
 
         if !bool::from(kp.pk.as_slice().ct_eq(&key_bytes[32..])) {
             return Err(Error::Key);
@@ -415,5 +415,28 @@ mod test_keys {
         let kpv4 = AsymmetricKeyPair::<V4>::generate().unwrap();
         let pubv4 = AsymmetricPublicKey::<V4>::try_from(&kpv4.secret).unwrap();
         assert_eq!(&kpv4.secret.as_bytes()[32..], pubv4.as_bytes());
+    }
+
+    // When we switched to ed25519_compact, there was a panic in keypair creation
+    // for v2/v4.
+    #[test]
+    fn test_all_zero_seed_no_panic() {
+        let mut sk_bytes = [0u8; V4::SECRET_KEY];
+        // `k4.secret-1` PASERK test vector
+        sk_bytes[32..].copy_from_slice(&[
+            0x3b, 0x6a, 0x27, 0xbc, 0xce, 0xb6, 0xa4, 0x2d, 0x62, 0xa3, 0xa8, 0xd0, 0x2a, 0x6f,
+            0x0d, 0x73, 0x65, 0x32, 0x15, 0x77, 0x1d, 0xe2, 0x43, 0xa6, 0x3a, 0xc0, 0x48, 0xa1,
+            0x8b, 0x59, 0xda, 0x29,
+        ]);
+
+        assert!(AsymmetricSecretKey::<V4>::from(&sk_bytes).is_err());
+        assert!(AsymmetricSecretKey::<V4>::from(&[0u8; V4::SECRET_KEY]).is_err());
+
+        #[cfg(feature = "paserk")]
+        assert!(
+        AsymmetricSecretKey::<V4>::try_from(
+            "k4.secret.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA7aie8zrakLWKjqNAqbw1zZTIVdx3iQ6Y6wEihi1naKQ"
+        )
+        .is_err());
     }
 }
