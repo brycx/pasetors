@@ -81,7 +81,7 @@ impl<'de> Visitor<'de> for UniqueKeysVisitor {
         let mut out = Map::new();
         while let Some(key) = map.next_key::<String>()? {
             if out.contains_key(&key) {
-                return Err(de::Error::custom(format!("duplicate map key: {}", &key)));
+                return Err(de::Error::custom(format!("duplicate map key: {}", key)));
             }
             let UniqueKeysValue(value) = map.next_value()?;
             out.insert(key, value);
