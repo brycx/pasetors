@@ -163,7 +163,7 @@ impl TrustedToken {
         }
     }
 
-    #[cfg(all(feature = "std", feature = "v4"))]
+    #[cfg(all(feature = "std", feature = "v6"))]
     /// Set the payload claims **AFTER HAVING VALIDATED THEM**.
     pub(crate) fn set_payload_claims(&mut self, claims: Claims) {
         self.payload_claims = Some(claims);
@@ -237,6 +237,10 @@ impl<T: Purpose<V>, V: Version> TryFrom<&str> for UntrustedToken<T, V> {
         }
         if parts_split[2].is_empty() {
             // Empty payload entirely
+            return Err(Error::TokenFormat);
+        }
+        if parts_split.len() == 4 && parts_split[3].is_empty() {
+            // Footer cannot be empty if present
             return Err(Error::TokenFormat);
         }
 
@@ -657,6 +661,7 @@ mod tests_untrusted {
     }
 
     #[test]
+    #[cfg(feature = "v6")]
     fn test_trusted_claims() {
         let mut footer = Footer::default();
         footer.add_additional("t", "v").unwrap();
@@ -674,18 +679,18 @@ mod tests_untrusted {
     }
 }
 
-#[cfg(all(test, feature = "serde", feature = "v4"))]
+#[cfg(all(test, feature = "serde", feature = "v6"))]
 mod test_trusted {
     use super::*;
     use crate::claims::ClaimsValidationRules;
     use crate::keys::{Generate, SymmetricKey};
     use crate::local;
-    use crate::version4::V4;
+    use crate::version6::V6;
 
     #[test]
     /// Simple serialize -> deserialize test to ensure that round trip produces the same result
     fn test_serde() {
-        let sk = SymmetricKey::<V4>::generate().unwrap();
+        let sk = SymmetricKey::<V6>::generate().unwrap();
         let mut claims = Claims::new().unwrap();
         // additional claim for searching in the JSON output
         claims.add_additional("test", "serde").unwrap();
@@ -693,11 +698,11 @@ mod test_trusted {
         footer.add_additional("test", "footer").unwrap();
         let token = local::encrypt(&sk, &claims, Some(&footer), None).unwrap();
         let validation_rules = ClaimsValidationRules::default();
-        let untrusted = UntrustedToken::<Local, V4>::try_from(&token).unwrap();
+        let untrusted = UntrustedToken::<Local, V6>::try_from(&token).unwrap();
 
         assert_eq!(
             &untrusted,
-            &serde_json::from_str::<UntrustedToken<Local, V4>>(
+            &serde_json::from_str::<UntrustedToken<Local, V6>>(
                 &serde_json::to_string(&untrusted).unwrap()
             )
             .unwrap()

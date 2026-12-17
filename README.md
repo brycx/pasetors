@@ -7,7 +7,7 @@
 PASETO (Platform-Agnostic SEcurity TOkens) are secure stateless tokens. Read more [here](https://github.com/paragonie/paseto) and at [PASETO.io](https://paseto.io/).
 
 This library includes:
-- [x] Pure-Rust implementation of the Version 4, 3† and 2 protocol
+- [x] Pure-Rust implementation of the Version 6, 5, 4, 3† and 2 protocol
 - [x] PASERK support (limited amount of PASERK-types) with optional `serde` support as well
 - [x] `#![no_std]` (with default-features disabled) and `#![forbid(unsafe_code)]`
 - [x] WASM-friendly (`wasm32-unknown-unknown` using `#![no_std]`)

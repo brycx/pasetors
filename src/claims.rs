@@ -7,6 +7,22 @@ use std::collections::HashMap;
 use time::format_description::well_known::Rfc3339;
 use time::{Duration, OffsetDateTime};
 
+/// Parse a PASETO DateTime.
+///
+/// DateTime are RFC 3339. Additionally, PASETO spec requires that
+/// "date and time MUST be separated with an uppercase "T", and "Z" MUST be capitalized when used
+/// as a time offset".
+///
+/// src: <https://github.com/paseto-standard/paseto-spec/blob/master/docs/02-Implementation-Guide/04-Claims.md#payload-claims>
+fn parse_datetime(datetime: &str) -> Option<OffsetDateTime> {
+    // `full-date` (YYYY-MM-DD) is always 10 bytes, so the separator is at index 10.
+    if datetime.as_bytes().get(10) != Some(&b'T') || datetime.contains('z') {
+        return None;
+    }
+
+    OffsetDateTime::parse(datetime, &Rfc3339).ok()
+}
+
 #[derive(Debug, PartialEq, Eq, Clone)]
 #[cfg_attr(
     feature = "serde",
@@ -165,7 +181,7 @@ impl Claims {
     /// - `exp` is empty
     /// - `exp` cannot be parsed as a ISO 8601 compliant DateTime string.
     pub fn expiration(&mut self, exp: &str) -> Result<(), Error> {
-        if let Ok(_exp_str) = OffsetDateTime::parse(exp, &Rfc3339) {
+        if parse_datetime(exp).is_some() {
             self.list_of.insert("exp".into(), exp.into());
             Ok(())
         } else {
@@ -179,7 +195,7 @@ impl Claims {
     /// - `nbf` is empty
     /// - `nbf` cannot be parsed as a ISO 8601 compliant DateTime string.
     pub fn not_before(&mut self, nbf: &str) -> Result<(), Error> {
-        if let Ok(_nbf_str) = OffsetDateTime::parse(nbf, &Rfc3339) {
+        if parse_datetime(nbf).is_some() {
             self.list_of.insert("nbf".into(), nbf.into());
             Ok(())
         } else {
@@ -193,7 +209,7 @@ impl Claims {
     /// - `iat` is empty
     /// - `iat` cannot be parsed as a ISO 8601 compliant DateTime string.
     pub fn issued_at(&mut self, iat: &str) -> Result<(), Error> {
-        if let Ok(_iat_str) = OffsetDateTime::parse(iat, &Rfc3339) {
+        if parse_datetime(iat).is_some() {
             self.list_of.insert("iat".into(), iat.into());
             Ok(())
         } else {
@@ -236,8 +252,7 @@ impl Claims {
     /// - if any registered claims exist and they are not a `String`
     /// - if `exp`, `nbf` or `iat` exist and they cannot be parsed as `DateTime`
     pub fn from_string(string: &str) -> Result<Self, Error> {
-        let list_of: HashMap<String, Value> =
-            serde_json::from_str(string).map_err(|_| Error::ClaimInvalidJson)?;
+        let list_of = crate::jsonutil::parse_object(string).ok_or(Error::ClaimInvalidJson)?;
 
         // Validate any possible registered claims for their type
         for registered_claim in Self::REGISTERED_CLAIMS {
@@ -247,8 +262,7 @@ impl Claims {
                         || registered_claim == "nbf"
                         || registered_claim == "iat"
                     {
-                        OffsetDateTime::parse(claim_value, &Rfc3339)
-                            .map_err(|_| Error::InvalidClaim)?;
+                        parse_datetime(claim_value).ok_or(Error::InvalidClaim)?;
                     }
                 } else {
                     return Err(Error::InvalidClaim);
@@ -364,8 +378,8 @@ impl ClaimsValidationRules {
 
             if let Some(nbf) = claims.list_of.get("nbf") {
                 if let Some(nbf) = nbf.as_str() {
-                    let nbf = OffsetDateTime::parse(nbf, &Rfc3339)
-                        .map_err(|_| Error::ClaimValidation(ClaimValidationError::ParseNbf))?;
+                    let nbf = parse_datetime(nbf)
+                        .ok_or(Error::ClaimValidation(ClaimValidationError::ParseNbf))?;
                     if current_time < nbf {
                         return Err(Error::ClaimValidation(ClaimValidationError::Nbf));
                     }
@@ -378,8 +392,8 @@ impl ClaimsValidationRules {
 
             if let Some(iat) = claims.list_of.get("iat") {
                 if let Some(iat) = iat.as_str() {
-                    let iat = OffsetDateTime::parse(iat, &Rfc3339)
-                        .map_err(|_| Error::ClaimValidation(ClaimValidationError::ParseIat))?;
+                    let iat = parse_datetime(iat)
+                        .ok_or(Error::ClaimValidation(ClaimValidationError::ParseIat))?;
                     if current_time < iat {
                         return Err(Error::ClaimValidation(ClaimValidationError::Iat));
                     }
@@ -393,8 +407,8 @@ impl ClaimsValidationRules {
 
         if let Some(exp) = claims.list_of.get("exp") {
             if let Some(exp) = exp.as_str() {
-                let exp = OffsetDateTime::parse(exp, &Rfc3339)
-                    .map_err(|_| Error::ClaimValidation(ClaimValidationError::ParseExp))?;
+                let exp = parse_datetime(exp)
+                    .ok_or(Error::ClaimValidation(ClaimValidationError::ParseExp))?;
                 let current_time = OffsetDateTime::now_utc();
 
                 if current_time > exp {
@@ -1092,5 +1106,30 @@ mod test {
                 .unwrap_err(),
             Error::ClaimValidation(ClaimValidationError::NoStrNbf)
         );
+    }
+
+    #[test]
+    fn test_parse_datetime_uppercase_z_t() {
+        for valid in [
+            "2039-01-01T00:00:00Z",
+            "2039-01-01T00:00:00+00:00",
+            "2039-01-01T00:00:00-05:30",
+            "2039-01-01T00:00:00.123456789Z",
+        ] {
+            assert!(parse_datetime(valid).is_some());
+
+            for invalid in [
+                "2039-01-01t00:00:00Z",
+                "2039-01-01T00:00:00z",
+                "2039-01-01t00:00:00z",
+                "2039-01-01 00:00:00Z",
+                "2039-01-01",
+                "",
+                "T",
+                "2039-1-01T00:00:00Z",
+            ] {
+                assert!(parse_datetime(invalid).is_none());
+            }
+        }
     }
 }
