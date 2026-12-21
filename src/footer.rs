@@ -185,6 +185,44 @@ mod tests {
     use crate::footer::Footer;
     use regex::Regex;
 
+    /// NOTE:
+    /// `Footer` used to be based on `HashMap`. This could cause keys ordering differently
+    /// between different instances.
+    #[test]
+    fn regression_hashmap_random_key_order() {
+        let keys = ["k7", "k2", "k5", "k0", "k6", "k1", "k4", "k3"];
+        let expected = format!(
+            "{{{}}}",
+            keys.iter()
+                .map(|k| format!(r#""{k}":"v""#))
+                .collect::<Vec<_>>()
+                .join(",")
+        );
+        for _ in 0..64 {
+            let mut f = Footer::new();
+            for k in keys {
+                f.add_additional(k, "v").unwrap();
+            }
+            assert_eq!(f.to_string().unwrap(), expected);
+        }
+    }
+
+    /// The reference impl inserts and emits keys in insertion order
+    #[test]
+    fn keys_keep_insertion_order() {
+        let mut f = Footer::new();
+        for (k, v) in [("z", "1"), ("a", "2"), ("m", "3")] {
+            f.add_additional(k, v).unwrap();
+        }
+        assert_eq!(f.to_string().unwrap(), r#"{"z":"1","a":"2","m":"3"}"#);
+
+        // Parsing keeps the order of the input, including in nested objects.
+        let input = r#"{"z":1,"a":{"y":1,"b":2},"m":[{"q":1,"c":2}]}"#;
+        let mut parsed = Footer::new();
+        parsed.parse_string(input).unwrap();
+        assert_eq!(parsed.to_string().unwrap(), input);
+    }
+
     #[test]
     fn test_count_keys() {
         // https://www.rustescaper.com/

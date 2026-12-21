@@ -470,6 +470,48 @@ impl ClaimsValidationRules {
 mod test {
     use super::*;
 
+    /// NOTE:
+    /// `Claim` used to be based on `HashMap`. This could cause keys ordering differently
+    /// between different instances.
+    #[test]
+    fn regression_hashmap_random_key_order() {
+        let keys = ["k7", "k2", "k5", "k0", "k6", "k1", "k4", "k3"];
+        let build = || {
+            let mut c = Claims::new().unwrap();
+            for k in keys {
+                c.add_additional(k, "v").unwrap();
+            }
+            c.to_string().unwrap()
+        };
+        let first = build();
+        let pos: Vec<usize> = keys
+            .iter()
+            .map(|k| first.find(&format!("\"{k}\":")).unwrap())
+            .collect();
+        assert!(pos.windows(2).all(|w| w[0] < w[1]), "{first}");
+        for _ in 0..64 {
+            let again = build();
+            let strip = |s: &str| s.replace(|c: char| c.is_ascii_digit(), "");
+            assert_eq!(strip(&again), strip(&first));
+        }
+    }
+
+    #[test]
+    fn keys_keep_insertion_order() {
+        let mut claims = Claims::new().unwrap();
+        claims.add_additional("z", "1").unwrap();
+        claims.add_additional("a", "2").unwrap();
+        claims.remove_claim("exp");
+        claims.add_additional("m", "3").unwrap();
+        let out = claims.to_string().unwrap();
+        let pos = |k: &str| out.find(&format!("\"{k}\":")).unwrap();
+        assert!(pos("z") < pos("a") && pos("a") < pos("m"), "{out}");
+        assert!(!out.contains("\"exp\""));
+
+        let reparsed = Claims::from_string(&out).unwrap();
+        assert_eq!(reparsed.to_string().unwrap(), out);
+    }
+
     #[test]
     fn test_empty_claim_value() {
         let mut claims = Claims::new().unwrap();
