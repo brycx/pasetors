@@ -1,6 +1,6 @@
 [package]
 name = "pasetors"
-version = "0.8.1"
+version = "0.8.2"
 authors = ["brycx <brycx@protonmail.com>"]
 edition = "2024"
 description = "PASETO: Platform-Agnostic Security Tokens (in Rust)"
