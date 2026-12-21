@@ -156,7 +156,6 @@ impl TrustedToken {
     ///
     /// [`Claims`]: crate::claims::Claims
     pub fn payload_claims(&self) -> Option<&Claims> {
-        debug_assert!(self.payload_claims.is_some());
         match &self.payload_claims {
             Some(claims) => Some(claims),
             None => None,

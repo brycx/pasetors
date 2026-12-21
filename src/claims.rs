@@ -1157,20 +1157,20 @@ mod test {
             "2039-01-01T00:00:00-05:30",
             "2039-01-01T00:00:00.123456789Z",
         ] {
-            assert!(parse_datetime(valid).is_some());
+            assert!(parse_datetime(valid).is_some(), "{valid}");
+        }
 
-            for invalid in [
-                "2039-01-01t00:00:00Z",
-                "2039-01-01T00:00:00z",
-                "2039-01-01t00:00:00z",
-                "2039-01-01 00:00:00Z",
-                "2039-01-01",
-                "",
-                "T",
-                "2039-1-01T00:00:00Z",
-            ] {
-                assert!(parse_datetime(invalid).is_none());
-            }
+        for invalid in [
+            "2039-01-01t00:00:00Z",
+            "2039-01-01T00:00:00z",
+            "2039-01-01t00:00:00z",
+            "2039-01-01 00:00:00Z",
+            "2039-01-01",
+            "",
+            "T",
+            "2039-1-01T00:00:00Z",
+        ] {
+            assert!(parse_datetime(invalid).is_none(), "{invalid}");
         }
     }
 }

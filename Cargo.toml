@@ -94,7 +94,7 @@ std = ["serde_json", "time", "regex", "dep:serde"]
 v2 = ["orion", "ed25519-compact"]
 v3 = ["p384", "sha2"]
 v4 = ["orion", "ed25519-compact"]
-v5 = ["orion", "aes", "ctr"]
+v5 = ["orion", "aes", "ctr", "aes/zeroize", "ctr/zeroize"]
 v6 = ["orion"]
 paserk = ["orion"]
 

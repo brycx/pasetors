@@ -103,8 +103,10 @@ pub(crate) mod tests {
         pub(crate) exp: String,
     }
 
+    /// `$sign` is the `PublicToken` function that produces the DETERMINISTIC
+    /// signatures in the test vectors.
     macro_rules! test_vectors_local_public {
-        ($version:ident, $path:expr) => {
+        ($version:ident, $path:expr, $sign:ident) => {
             use super::*;
             use core::convert::TryFrom;
             use std::fs::File;
@@ -156,6 +158,12 @@ pub(crate) mod tests {
                             "Failed {:?}",
                             test.name
                         );
+                        // Must also fail without an expected footer
+                        assert!(
+                            LocalToken::decrypt(&sk, &ut, None, Some(implicit_assert)).is_err(),
+                            "Failed {:?} without expected footer",
+                            test.name
+                        );
                     }
 
                     return;
@@ -204,6 +212,12 @@ pub(crate) mod tests {
                             "Failed {:?}",
                             test.name
                         );
+                        // Must also fail without an expected footer
+                        assert!(
+                            PublicToken::verify(&pk, &ut, None, Some(implicit_assert)).is_err(),
+                            "Failed {:?} without expected footer",
+                            test.name
+                        );
                     }
 
                     return;
@@ -218,7 +232,7 @@ pub(crate) mod tests {
 
                 let message = test.payload.as_ref().unwrap().as_str().unwrap();
                 let actual =
-                    PublicToken::sign(&sk, message, footer, Some(implicit_assert)).unwrap();
+                    PublicToken::$sign(&sk, message, footer, Some(implicit_assert)).unwrap();
                 assert_eq!(actual, test.token, "Failed {:?}", test.name);
 
                 let ut = UntrustedToken::<Public, $version>::try_from(&test.token).unwrap();
@@ -528,14 +542,21 @@ pub(crate) mod tests {
             fn hedged_signatures_are_randomized() {
                 let hedged1 = PublicToken::sign_hedged(&test_sk(), MESSAGE, None, None).unwrap();
                 let hedged2 = PublicToken::sign_hedged(&test_sk(), MESSAGE, None, None).unwrap();
-                let det1 = PublicToken::sign(&test_sk(), MESSAGE, None, None).unwrap();
-                let det2 = PublicToken::sign(&test_sk(), MESSAGE, None, None).unwrap();
+                let default1 = PublicToken::sign(&test_sk(), MESSAGE, None, None).unwrap();
+                let default2 = PublicToken::sign(&test_sk(), MESSAGE, None, None).unwrap();
+                let det1 =
+                    PublicToken::sign_deterministic(&test_sk(), MESSAGE, None, None).unwrap();
+                let det2 =
+                    PublicToken::sign_deterministic(&test_sk(), MESSAGE, None, None).unwrap();
 
                 assert_eq!(det1, det2);
                 assert_ne!(hedged1, hedged2);
+                // The default `sign()` is hedged.
+                assert_ne!(default1, default2);
+                assert_ne!(default1, det1);
                 assert_ne!(hedged1, det1);
                 assert_eq!(hedged1.split('.').count(), det1.split('.').count());
-                for t in [&hedged1, &hedged2, &det1] {
+                for t in [&hedged1, &hedged2, &default1, &default2, &det1] {
                     let ut = UntrustedToken::<Public, $version>::try_from(t).unwrap();
                     assert!(PublicToken::verify(&test_pk(), &ut, None, None).is_ok());
                 }

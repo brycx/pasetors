@@ -76,9 +76,9 @@ impl TryFrom<&AsymmetricSecretKey<V5>> for AsymmetricPublicKey<V5> {
 
 impl Generate<AsymmetricKeyPair<V5>, V5> for AsymmetricKeyPair<V5> {
     fn generate() -> Result<AsymmetricKeyPair<V5>, Error> {
-        let mut rng_bytes = vec![0u8; V5::SECRET_KEY];
-        getrandom::fill(&mut rng_bytes)?;
-        let seed = mldsa87::Seed::try_from(rng_bytes.as_slice()).map_err(|_| Error::Key)?;
+        let mut rng_bytes = Zeroizing::new([0u8; V5::SECRET_KEY]);
+        getrandom::fill(rng_bytes.as_mut())?;
+        let seed = mldsa87::Seed::try_from(rng_bytes.as_ref()).map_err(|_| Error::Key)?;
         let kp = mldsa87::KeyPair::new(seed).map_err(|_| Error::Key)?;
 
         let secret = AsymmetricSecretKey::<V5>::from(kp.seed().unprotected_as_ref())
@@ -110,8 +110,23 @@ impl PublicToken {
     /// The header and purpose for the public token: `v5.public.`.
     pub const HEADER: &'static str = "v5.public.";
 
-    /// Create a public token, using deterministic signing.
+    /// Create a public token, using hedged (randomized) signing.
+    ///
+    /// This is the recommended approach, and the same as [`Self::sign_hedged`].
+    /// Use [`Self::sign_deterministic`] if deterministic signatures are required.
     pub fn sign(
+        secret_key: &AsymmetricSecretKey<V5>,
+        message: &str,
+        footer: Option<&[u8]>,
+        implicit_assert: Option<&[u8]>,
+    ) -> Result<String, Error> {
+        Self::sign_hedged(secret_key, message, footer, implicit_assert)
+    }
+
+    /// Create a public token, using deterministic signing.
+    ///
+    /// Prefer [`Self::sign`] (hedged) unless deterministic signatures are required.
+    pub fn sign_deterministic(
         secret_key: &AsymmetricSecretKey<V5>,
         message: &str,
         footer: Option<&[u8]>,
@@ -240,7 +255,7 @@ impl LocalToken {
 
         let mut okm_out = Zeroizing::new([0u8; 48]);
         let mut ek = Zeroizing::new([0u8; 32]);
-        let mut n2 = [0u8; 16];
+        let mut n2 = Zeroizing::new([0u8; 16]);
 
         // NOTE: Should never panic with these hardcoded lengths.
         Hkdf::<SHA384>::derive_key(&[], sk, Some(&m1), okm_out.as_mut()).unwrap();
@@ -249,7 +264,7 @@ impl LocalToken {
         // NOTE: Should never panic with these hardcoded lengths.
         Hkdf::<SHA384>::derive_key(&[], sk, Some(&m2), okm_out.as_mut()).unwrap();
 
-        let cipher = Aes256Ctr128BE::new(&(*ek).into(), &n2.into());
+        let cipher = Aes256Ctr128BE::new(&(*ek).into(), &(*n2).into());
         // NOTE: Should never panic with these hardcoded lengths.
         let mk = MacKey::try_from(okm_out.as_ref()).unwrap();
 
@@ -357,7 +372,11 @@ impl LocalToken {
 #[cfg(test)]
 #[cfg(feature = "std")]
 mod test_vectors {
-    crate::common::tests::test_vectors_local_public!(V5, "./test_vectors/v5.json");
+    crate::common::tests::test_vectors_local_public!(
+        V5,
+        "./test_vectors/v5.json",
+        sign_deterministic
+    );
 }
 
 #[cfg(test)]
@@ -421,7 +440,7 @@ mod test_tokens {
         .unwrap()
     }
 
-    test_public_tokens!(V5, deterministic = true);
+    test_public_tokens!(V5, deterministic = false);
     test_hedged_public_tokens!(V5);
     test_local_tokens!(V5);
     test_spec_conformance!(V5);

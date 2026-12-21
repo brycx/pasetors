@@ -322,7 +322,7 @@ impl LocalToken {
 #[cfg(test)]
 #[cfg(feature = "std")]
 mod test_vectors {
-    crate::common::tests::test_vectors_local_public!(V4, "./test_vectors/v4.json");
+    crate::common::tests::test_vectors_local_public!(V4, "./test_vectors/v4.json", sign);
 }
 
 #[cfg(test)]

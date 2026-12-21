@@ -8,7 +8,7 @@
 //!
 //! If more control over the input is needed, and validation is handled manually, the version modules
 //! (e.g. [`version6`], or `version2` through `version5` when their features are enabled) provide a
-//! lower-level interface, where payloads are be provided as byte-slices.
+//! lower-level interface, where payloads are provided as `&str` and claims are not validated.
 //!
 //! NOTE: [`claims`], [`local`] and [`public`] modules are __only available with default-features enabled__.
 //! ## Creating and verifying public tokens

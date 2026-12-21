@@ -78,9 +78,9 @@ impl TryFrom<&AsymmetricSecretKey<V6>> for AsymmetricPublicKey<V6> {
 
 impl Generate<AsymmetricKeyPair<V6>, V6> for AsymmetricKeyPair<V6> {
     fn generate() -> Result<AsymmetricKeyPair<V6>, Error> {
-        let mut rng_bytes = vec![0u8; V6::SECRET_KEY];
-        getrandom::fill(&mut rng_bytes)?;
-        let seed = mldsa44::Seed::try_from(rng_bytes.as_slice()).map_err(|_| Error::Key)?;
+        let mut rng_bytes = Zeroizing::new([0u8; V6::SECRET_KEY]);
+        getrandom::fill(rng_bytes.as_mut())?;
+        let seed = mldsa44::Seed::try_from(rng_bytes.as_ref()).map_err(|_| Error::Key)?;
         let kp = mldsa44::KeyPair::new(seed).map_err(|_| Error::Key)?;
 
         let secret = AsymmetricSecretKey::<V6>::from(kp.seed().unprotected_as_ref())
@@ -112,8 +112,23 @@ impl PublicToken {
     /// The header and purpose for the public token: `v6.public.`.
     pub const HEADER: &'static str = "v6.public.";
 
-    /// Create a public token, using deterministic signing.
+    /// Create a public token, using hedged (randomized) signing.
+    ///
+    /// This is the recommended approach, and the same as [`Self::sign_hedged`].
+    /// Use [`Self::sign_deterministic`] if deterministic signatures are required.
     pub fn sign(
+        secret_key: &AsymmetricSecretKey<V6>,
+        message: &str,
+        footer: Option<&[u8]>,
+        implicit_assert: Option<&[u8]>,
+    ) -> Result<String, Error> {
+        Self::sign_hedged(secret_key, message, footer, implicit_assert)
+    }
+
+    /// Create a public token, using deterministic signing.
+    ///
+    /// Prefer [`Self::sign`] (hedged) unless deterministic signatures are required.
+    pub fn sign_deterministic(
         secret_key: &AsymmetricSecretKey<V6>,
         message: &str,
         footer: Option<&[u8]>,
@@ -358,7 +373,11 @@ impl LocalToken {
 #[cfg(test)]
 #[cfg(feature = "std")]
 mod test_vectors {
-    crate::common::tests::test_vectors_local_public!(V6, "./test_vectors/v6.json");
+    crate::common::tests::test_vectors_local_public!(
+        V6,
+        "./test_vectors/v6.json",
+        sign_deterministic
+    );
 }
 
 #[cfg(test)]
@@ -421,7 +440,7 @@ mod test_tokens {
         .unwrap()
     }
 
-    test_public_tokens!(V6, deterministic = true);
+    test_public_tokens!(V6, deterministic = false);
     test_hedged_public_tokens!(V6);
     test_local_tokens!(V6);
     test_spec_conformance!(V6);
