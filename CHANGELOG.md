@@ -1,7 +1,6 @@
 ### 0.9.0
 
 __Date:__ TBD.
-
 - (BREAKING) `pasetors::local` and `pasetors::public` now use version 6 (previously 4).
   - (BREAKING) Default features are now `std`, `paserk` and `v6`.
 - (BREAKING) `Footer::DISALLOWED_FOOTER` now also contains the `k5` and `k6` key types.
@@ -15,6 +14,11 @@ __Date:__ TBD.
 - An explicitly empty expected footer (`Some(b"")`) now matches a token without a footer, instead of being rejected.
 - Fix panic in `AsymmetricSecretKey::<V2>`/`<V4>` construction (including PASERK parsing) if seed is all-zero.
 - Bump MSRV to `1.89.0`
+
+### 0.8.2
+
+__Date:__ December 21, 2026.
+- (SECURITY) Fix [GHSA-28jj-rg8m-qjqj](https://github.com/brycx/pasetors/security/advisories/GHSA-28jj-rg8m-qjqj).
 
 ### 0.8.1
 

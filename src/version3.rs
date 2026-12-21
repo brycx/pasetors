@@ -109,7 +109,7 @@ impl TryFrom<&[u8]> for UncompressedPublicKey {
     fn try_from(value: &[u8]) -> Result<Self, Self::Error> {
         // PublicKey::from_sec1_bytes accepts both uncompressed and compressed points
         // but we need to make the distiction here.
-        if value.len() != 97 && value[0] != 4 {
+        if value.len() != 97 || value[0] != 4 {
             return Err(Error::Key);
         }
 
@@ -608,6 +608,8 @@ mod test_keys {
 
         assert!(UncompressedPublicKey::try_from(uc_badlen.as_ref()).is_err());
         assert!(UncompressedPublicKey::try_from(uc_badtag.as_ref()).is_err());
+        // Regression GHSA-28jj-rg8m-qjqj
+        assert!(UncompressedPublicKey::try_from([0u8; 0].as_ref()).is_err());
 
         let mut kpv3 = AsymmetricKeyPair::<V3>::generate().unwrap();
         kpv3.public.bytes[0] = 0x04;
