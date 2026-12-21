@@ -236,7 +236,8 @@ impl<'de, T: Purpose<V>, V: Version> serde::Deserialize<'de> for UntrustedToken<
         }
 
         let raw = <Raw as serde::Deserialize>::deserialize(deserializer)?;
-        T::validate_token_message_len(&raw.message).map_err(serde::de::Error::custom)?;
+        T::validate_token_message_len(&raw.message)
+            .map_err(|_| serde::de::Error::custom("invalid token message length"))?;
 
         Ok(Self {
             message: raw.message,

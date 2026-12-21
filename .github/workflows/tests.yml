@@ -47,6 +47,9 @@ jobs:
 
       - name: Test no_std
         run: cargo build --no-default-features --features v2,v3,v4,v5,v6
+      
+      - name: Test no_std + serde without std
+        run: cargo build --no-default-features --features v2,v3,v4,v5,v6,serde
 
       - name: Test only v2-full
         run: cargo test --no-default-features --tests --features v2,std,paserk
