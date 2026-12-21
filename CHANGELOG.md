@@ -1,3 +1,8 @@
+### 0.8.2
+
+__Date:__ December 21, 2026.
+- (SECURITY) Fix [GHSA-28jj-rg8m-qjqj](https://github.com/brycx/pasetors/security/advisories/GHSA-28jj-rg8m-qjqj).
+
 ### 0.8.1
 
 __Date:__ August 30, 2026.
