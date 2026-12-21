@@ -202,10 +202,7 @@ impl TryFrom<&TrustedToken> for Footer {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-#[cfg_attr(
-    feature = "serde",
-    derive(serde_derive::Serialize, serde_derive::Deserialize)
-)]
+#[cfg_attr(feature = "serde", derive(serde_derive::Serialize))]
 /// [`UntrustedToken`] can parse PASETO tokens in order to extract individual parts of it.
 ///
 /// A use-case for this would be parsing the tokens footer, if this is not known before receiving it. Then,
@@ -222,6 +219,32 @@ pub struct UntrustedToken<T, V> {
     phantom_t: PhantomData<T>,
     #[cfg_attr(feature = "serde", serde(skip))]
     phantom_v: PhantomData<V>,
+}
+
+#[cfg(feature = "serde")]
+#[cfg_attr(docsrs, doc(cfg(feature = "serde")))]
+impl<'de, T: Purpose<V>, V: Version> serde::Deserialize<'de> for UntrustedToken<T, V> {
+    /// Deserialization applies the same minimum-length validation as parsing a token string.
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        #[derive(serde_derive::Deserialize)]
+        struct Raw {
+            message: Vec<u8>,
+            footer: Vec<u8>,
+        }
+
+        let raw = <Raw as serde::Deserialize>::deserialize(deserializer)?;
+        T::validate_token_message_len(&raw.message).map_err(serde::de::Error::custom)?;
+
+        Ok(Self {
+            message: raw.message,
+            footer: raw.footer,
+            phantom_t: PhantomData,
+            phantom_v: PhantomData,
+        })
+    }
 }
 
 impl<T: Purpose<V>, V: Version> TryFrom<&str> for UntrustedToken<T, V> {
@@ -727,5 +750,40 @@ mod test_trusted {
 
         assert_eq!(output, trusted);
         assert_eq!(output.payload_claims.unwrap(), claims);
+    }
+}
+
+#[cfg(test)]
+#[cfg(all(feature = "serde", feature = "v6"))]
+mod tests_serde_untrusted {
+    use super::*;
+    use crate::version6::V6;
+
+    #[test]
+    fn deserialize_rejects_short_message() {
+        // Must error out instead of panicking later in `decrypt()`/`verify()`.
+        let json = r#"{"message":[1,2,3],"footer":[]}"#;
+        assert!(serde_json::from_str::<UntrustedToken<Local, V6>>(json).is_err());
+        assert!(serde_json::from_str::<UntrustedToken<Public, V6>>(json).is_err());
+
+        // Exactly nonce + tag / signature length: still no ciphertext / message.
+        let json = format!(r#"{{"message":{:?},"footer":[]}}"#, vec![0u8; 64]);
+        assert!(serde_json::from_str::<UntrustedToken<Local, V6>>(&json).is_err());
+        let json = format!(
+            r#"{{"message":{:?},"footer":[]}}"#,
+            vec![0u8; V6::PUBLIC_SIG]
+        );
+        assert!(serde_json::from_str::<UntrustedToken<Public, V6>>(&json).is_err());
+    }
+
+    #[test]
+    fn deserialize_accepts_valid_and_roundtrips() {
+        let json = format!(r#"{{"message":{:?},"footer":[102]}}"#, vec![0u8; 65]);
+        let t = serde_json::from_str::<UntrustedToken<Local, V6>>(&json).unwrap();
+        assert_eq!(t.untrusted_payload().len(), 1);
+        assert_eq!(t.untrusted_footer(), b"f");
+        let again: UntrustedToken<Local, V6> =
+            serde_json::from_str(&serde_json::to_string(&t).unwrap()).unwrap();
+        assert_eq!(t, again);
     }
 }

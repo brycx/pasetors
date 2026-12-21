@@ -7,7 +7,9 @@ __Date:__ TBD.
 - (BREAKING) Tokens with an empty footer component (`header.payload.`) are now rejected for all versions.
 - (BREAKING) `Claims` and `Footer` parsing now rejects JSON objects with duplicate key names, at any depth.
 - (BREAKING) `exp`, `nbf`, `iat` claims must use an uppercase `T` separator and uppercase `Z`.
-- Add support for PASETO v5/v6 post-quantumn verions. 
+- (BREAKING) `UntrustedToken` impl of `Deserialize` is now manually implemented and validates the message length with potential `Err`, avoiding possible panic later in `decrypt()`/`verify()`.
+- Add support for PASETO v5/v6 post-quantumn verions.
+- Make internal `Footer` and `Claim` use order-presering insertions/returns.
 - An explicitly empty expected footer (`Some(b"")`) now matches a token without a footer, instead of being rejected.
 - Fix panic in `AsymmetricSecretKey::<V2>`/`<V4>` construction (including PASERK parsing) if seed is all-zero.
 - Bump MSRV to `1.89.0`
