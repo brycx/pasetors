@@ -4,13 +4,12 @@ use crate::errors::Error;
 #[cfg(feature = "paserk")]
 use crate::paserk::{FormatAsPaserk, Id};
 use regex::Regex;
-use serde_json::Value;
-use std::collections::HashMap;
+use serde_json::{Map, Value};
 
 #[derive(Debug, PartialEq, Eq, Clone)]
 /// A footer with optional claims that are JSON-encoded.
 pub struct Footer {
-    list_of: HashMap<String, Value>,
+    list_of: Map<String, Value>,
     max_keys: usize,
     max_len: usize,
 }
@@ -26,15 +25,21 @@ impl Footer {
     pub const REGISTERED_CLAIMS: [&'static str; 2] = ["kid", "wpk"];
 
     /// All PASERK types that are (implemented in this library) unsafe in the footer.
-    pub const DISALLOWED_FOOTER: [&'static str; 8] = [
+    pub const DISALLOWED_FOOTER: [&'static str; 14] = [
         "k2.local.",
         "k4.local.",
+        "k5.local.",
+        "k6.local.",
         "k2.secret.",
         "k3.secret.",
         "k4.secret.",
+        "k5.secret.",
+        "k6.secret.",
         "k2.public.",
         "k3.public.",
         "k4.public.",
+        "k5.public.",
+        "k6.public.",
     ];
 
     /// See [PASETO docs] for the reason behind this limit.
@@ -61,7 +66,7 @@ impl Footer {
     /// Create a new `Footer` instance.
     pub fn new() -> Self {
         Self {
-            list_of: HashMap::new(),
+            list_of: Map::new(),
             max_keys: Self::DEFAULT_MAX_KEYS,
             max_len: Self::DEFAULT_MAX_LEN,
         }
@@ -144,6 +149,7 @@ impl Footer {
     /// Errors:
     /// - `string` does not decode as valid JSON
     /// - `string` top-most JSON object does not decode to a map
+    /// - `string` contains objects with duplicate key names
     /// - if any registered claims exist and they are not a `String`
     /// - Parsing JSON maps and arrays that are more than 128 layers deep
     /// - Maximum number of named keys is exceeded
@@ -156,7 +162,7 @@ impl Footer {
             return Err(Error::FooterParsing);
         }
 
-        self.list_of = serde_json::from_str(string).map_err(|_| Error::FooterParsing)?;
+        self.list_of = crate::jsonutil::parse_object(string).ok_or(Error::FooterParsing)?;
 
         Ok(())
     }
@@ -177,6 +183,44 @@ impl Footer {
 mod tests {
     use crate::footer::Footer;
     use regex::Regex;
+
+    /// NOTE:
+    /// `Footer` used to be based on `HashMap`. This could cause keys ordering differently
+    /// between different instances.
+    #[test]
+    fn regression_hashmap_random_key_order() {
+        let keys = ["k7", "k2", "k5", "k0", "k6", "k1", "k4", "k3"];
+        let expected = format!(
+            "{{{}}}",
+            keys.iter()
+                .map(|k| format!(r#""{k}":"v""#))
+                .collect::<Vec<_>>()
+                .join(",")
+        );
+        for _ in 0..64 {
+            let mut f = Footer::new();
+            for k in keys {
+                f.add_additional(k, "v").unwrap();
+            }
+            assert_eq!(f.to_string().unwrap(), expected);
+        }
+    }
+
+    /// The reference impl inserts and emits keys in insertion order
+    #[test]
+    fn keys_keep_insertion_order() {
+        let mut f = Footer::new();
+        for (k, v) in [("z", "1"), ("a", "2"), ("m", "3")] {
+            f.add_additional(k, v).unwrap();
+        }
+        assert_eq!(f.to_string().unwrap(), r#"{"z":"1","a":"2","m":"3"}"#);
+
+        // Parsing keeps the order of the input, including in nested objects.
+        let input = r#"{"z":1,"a":{"y":1,"b":2},"m":[{"q":1,"c":2}]}"#;
+        let mut parsed = Footer::new();
+        parsed.parse_string(input).unwrap();
+        assert_eq!(parsed.to_string().unwrap(), input);
+    }
 
     #[test]
     fn test_count_keys() {
@@ -241,21 +285,34 @@ mod tests {
     }
 
     #[test]
-    #[cfg(all(feature = "paserk", feature = "v2", feature = "v3", feature = "v4"))]
+    #[cfg(all(
+        feature = "paserk",
+        feature = "v2",
+        feature = "v3",
+        feature = "v4",
+        feature = "v5",
+        feature = "v6"
+    ))]
     fn err_on_disallowed_in_footer() {
         use crate::keys::{AsymmetricKeyPair, Generate, SymmetricKey};
         use crate::paserk::FormatAsPaserk;
         use crate::version2::V2;
         use crate::version3::V3;
         use crate::version4::V4;
+        use crate::version5::V5;
+        use crate::version6::V6;
 
         let mut footer = Footer::new();
 
         let kpv2 = AsymmetricKeyPair::<V2>::generate().unwrap();
         let kpv3 = AsymmetricKeyPair::<V3>::generate().unwrap();
         let kpv4 = AsymmetricKeyPair::<V4>::generate().unwrap();
+        let kpv5 = AsymmetricKeyPair::<V5>::generate().unwrap();
+        let kpv6 = AsymmetricKeyPair::<V6>::generate().unwrap();
         let skv2 = SymmetricKey::<V2>::generate().unwrap();
         let skv4 = SymmetricKey::<V4>::generate().unwrap();
+        let skv5 = SymmetricKey::<V5>::generate().unwrap();
+        let skv6 = SymmetricKey::<V6>::generate().unwrap();
 
         let mut buf = String::new();
         kpv2.secret.fmt(&mut buf).unwrap();
@@ -294,6 +351,30 @@ mod tests {
         assert!(footer.add_additional("custom", &buf).is_err());
 
         let mut buf = String::new();
+        kpv5.secret.fmt(&mut buf).unwrap();
+        assert!(footer.add_additional("wpk", &buf).is_err());
+        assert!(footer.add_additional("kid", &buf).is_err());
+        assert!(footer.add_additional("custom", &buf).is_err());
+
+        let mut buf = String::new();
+        kpv5.public.fmt(&mut buf).unwrap();
+        assert!(footer.add_additional("wpk", &buf).is_err());
+        assert!(footer.add_additional("kid", &buf).is_err());
+        assert!(footer.add_additional("custom", &buf).is_err());
+
+        let mut buf = String::new();
+        kpv6.secret.fmt(&mut buf).unwrap();
+        assert!(footer.add_additional("wpk", &buf).is_err());
+        assert!(footer.add_additional("kid", &buf).is_err());
+        assert!(footer.add_additional("custom", &buf).is_err());
+
+        let mut buf = String::new();
+        kpv6.public.fmt(&mut buf).unwrap();
+        assert!(footer.add_additional("wpk", &buf).is_err());
+        assert!(footer.add_additional("kid", &buf).is_err());
+        assert!(footer.add_additional("custom", &buf).is_err());
+
+        let mut buf = String::new();
         skv2.fmt(&mut buf).unwrap();
         assert!(footer.add_additional("wpk", &buf).is_err());
         assert!(footer.add_additional("kid", &buf).is_err());
@@ -304,24 +385,49 @@ mod tests {
         assert!(footer.add_additional("wpk", &buf).is_err());
         assert!(footer.add_additional("kid", &buf).is_err());
         assert!(footer.add_additional("custom", &buf).is_err());
+
+        let mut buf = String::new();
+        skv5.fmt(&mut buf).unwrap();
+        assert!(footer.add_additional("wpk", &buf).is_err());
+        assert!(footer.add_additional("kid", &buf).is_err());
+        assert!(footer.add_additional("custom", &buf).is_err());
+
+        let mut buf = String::new();
+        skv6.fmt(&mut buf).unwrap();
+        assert!(footer.add_additional("wpk", &buf).is_err());
+        assert!(footer.add_additional("kid", &buf).is_err());
+        assert!(footer.add_additional("custom", &buf).is_err());
     }
 
     #[test]
-    #[cfg(all(feature = "paserk", feature = "v2", feature = "v3", feature = "v4"))]
+    #[cfg(all(
+        feature = "paserk",
+        feature = "v2",
+        feature = "v3",
+        feature = "v4",
+        feature = "v5",
+        feature = "v6"
+    ))]
     fn kid_in_footer() {
         use crate::keys::{AsymmetricKeyPair, Generate, SymmetricKey};
         use crate::paserk::{FormatAsPaserk, Id};
         use crate::version2::V2;
         use crate::version3::V3;
         use crate::version4::V4;
+        use crate::version5::V5;
+        use crate::version6::V6;
 
         let mut footer = Footer::new();
 
         let kpv2 = AsymmetricKeyPair::<V2>::generate().unwrap();
         let kpv3 = AsymmetricKeyPair::<V3>::generate().unwrap();
         let kpv4 = AsymmetricKeyPair::<V4>::generate().unwrap();
+        let kpv5 = AsymmetricKeyPair::<V5>::generate().unwrap();
+        let kpv6 = AsymmetricKeyPair::<V6>::generate().unwrap();
         let skv2 = SymmetricKey::<V2>::generate().unwrap();
         let skv4 = SymmetricKey::<V4>::generate().unwrap();
+        let skv5 = SymmetricKey::<V5>::generate().unwrap();
+        let skv6 = SymmetricKey::<V6>::generate().unwrap();
 
         let mut buf = String::new();
         let paserk_id = Id::from(&kpv2.secret);
@@ -378,6 +484,42 @@ mod tests {
         assert_eq!(footer.get_claim("kid").unwrap().as_str().unwrap(), buf);
 
         let mut buf = String::new();
+        let paserk_id = Id::from(&kpv5.secret);
+        paserk_id.fmt(&mut buf).unwrap();
+        assert!(footer.add_additional("kid", &buf).is_err());
+        assert!(footer.add_additional("custom", &buf).is_ok());
+        footer.key_id(&paserk_id);
+        assert!(footer.contains_claim("kid"));
+        assert_eq!(footer.get_claim("kid").unwrap().as_str().unwrap(), buf);
+
+        let mut buf = String::new();
+        let paserk_id = Id::from(&kpv5.public);
+        paserk_id.fmt(&mut buf).unwrap();
+        assert!(footer.add_additional("kid", &buf).is_err());
+        assert!(footer.add_additional("custom", &buf).is_ok());
+        footer.key_id(&paserk_id);
+        assert!(footer.contains_claim("kid"));
+        assert_eq!(footer.get_claim("kid").unwrap().as_str().unwrap(), buf);
+
+        let mut buf = String::new();
+        let paserk_id = Id::from(&kpv6.secret);
+        paserk_id.fmt(&mut buf).unwrap();
+        assert!(footer.add_additional("kid", &buf).is_err());
+        assert!(footer.add_additional("custom", &buf).is_ok());
+        footer.key_id(&paserk_id);
+        assert!(footer.contains_claim("kid"));
+        assert_eq!(footer.get_claim("kid").unwrap().as_str().unwrap(), buf);
+
+        let mut buf = String::new();
+        let paserk_id = Id::from(&kpv6.public);
+        paserk_id.fmt(&mut buf).unwrap();
+        assert!(footer.add_additional("kid", &buf).is_err());
+        assert!(footer.add_additional("custom", &buf).is_ok());
+        footer.key_id(&paserk_id);
+        assert!(footer.contains_claim("kid"));
+        assert_eq!(footer.get_claim("kid").unwrap().as_str().unwrap(), buf);
+
+        let mut buf = String::new();
         let paserk_id = Id::from(&skv2);
         paserk_id.fmt(&mut buf).unwrap();
         assert!(footer.add_additional("kid", &buf).is_err());
@@ -388,6 +530,24 @@ mod tests {
 
         let mut buf = String::new();
         let paserk_id = Id::from(&skv4);
+        paserk_id.fmt(&mut buf).unwrap();
+        assert!(footer.add_additional("kid", &buf).is_err());
+        assert!(footer.add_additional("custom", &buf).is_ok());
+        footer.key_id(&paserk_id);
+        assert!(footer.contains_claim("kid"));
+        assert_eq!(footer.get_claim("kid").unwrap().as_str().unwrap(), buf);
+
+        let mut buf = String::new();
+        let paserk_id = Id::from(&skv5);
+        paserk_id.fmt(&mut buf).unwrap();
+        assert!(footer.add_additional("kid", &buf).is_err());
+        assert!(footer.add_additional("custom", &buf).is_ok());
+        footer.key_id(&paserk_id);
+        assert!(footer.contains_claim("kid"));
+        assert_eq!(footer.get_claim("kid").unwrap().as_str().unwrap(), buf);
+
+        let mut buf = String::new();
+        let paserk_id = Id::from(&skv6);
         paserk_id.fmt(&mut buf).unwrap();
         assert!(footer.add_additional("kid", &buf).is_err());
         assert!(footer.add_additional("custom", &buf).is_ok());

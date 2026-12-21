@@ -8,13 +8,17 @@ use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 use core::convert::TryFrom;
 use core::fmt::Write;
+#[cfg(any(feature = "v2", feature = "v3", feature = "v4"))]
 use core::marker::PhantomData;
 
-#[cfg(any(feature = "v2", feature = "v4"))] // v3 has only public
+#[cfg(any(feature = "v2", feature = "v4", feature = "v5", feature = "v6"))]
+// v3 has only public
 use crate::keys::SymmetricKey;
-#[cfg(any(feature = "v2", feature = "v4"))]
+#[cfg(any(feature = "v2", feature = "v4", feature = "v6"))]
 use orion::hazardous::hash::blake2::blake2b;
-#[cfg(any(feature = "v2", feature = "v4"))]
+#[cfg(any(feature = "v3", feature = "v5"))]
+use orion::hazardous::hash::sha2::sha384;
+#[cfg(any(feature = "v2", feature = "v4", feature = "v5", feature = "v6"))]
 use zeroize::Zeroize;
 
 #[cfg(feature = "v2")]
@@ -22,11 +26,15 @@ use crate::version2::V2;
 
 #[cfg(feature = "v3")]
 use crate::version3::V3;
-#[cfg(feature = "v3")]
-use orion::hazardous::hash::sha2::sha384;
 
 #[cfg(feature = "v4")]
 use crate::version4::V4;
+
+#[cfg(feature = "v5")]
+use crate::version5::V5;
+
+#[cfg(feature = "v6")]
+use crate::version6::V6;
 
 /// Validate an input string to check if it is a well-formatted PASERK.
 ///
@@ -225,6 +233,126 @@ impl TryFrom<&str> for AsymmetricPublicKey<V4> {
     }
 }
 
+#[cfg(feature = "v5")]
+impl FormatAsPaserk for SymmetricKey<V5> {
+    fn fmt(&self, write: &mut dyn Write) -> core::fmt::Result {
+        write.write_str("k5.local.")?;
+        write.write_str(&encode_b64(self.as_bytes()).map_err(|_| core::fmt::Error)?)
+    }
+}
+
+#[cfg(feature = "v5")]
+impl TryFrom<&str> for SymmetricKey<V5> {
+    type Error = Error;
+
+    fn try_from(value: &str) -> Result<Self, Self::Error> {
+        let mut buf = validate_paserk_string(value, "k5", "local", V5::LOCAL_KEY)?;
+        let ret = Self::from(&buf)?;
+        buf.iter_mut().zeroize();
+
+        Ok(ret)
+    }
+}
+
+#[cfg(feature = "v5")]
+impl FormatAsPaserk for AsymmetricSecretKey<V5> {
+    fn fmt(&self, write: &mut dyn Write) -> core::fmt::Result {
+        write.write_str("k5.secret.")?;
+        write.write_str(&encode_b64(self.as_bytes()).map_err(|_| core::fmt::Error)?)
+    }
+}
+
+#[cfg(feature = "v5")]
+impl TryFrom<&str> for AsymmetricSecretKey<V5> {
+    type Error = Error;
+
+    fn try_from(value: &str) -> Result<Self, Self::Error> {
+        let mut buf = validate_paserk_string(value, "k5", "secret", V5::SECRET_KEY)?;
+        let ret = Self::from(&buf)?;
+        buf.iter_mut().zeroize();
+
+        Ok(ret)
+    }
+}
+
+#[cfg(feature = "v5")]
+impl FormatAsPaserk for AsymmetricPublicKey<V5> {
+    fn fmt(&self, write: &mut dyn Write) -> core::fmt::Result {
+        write.write_str("k5.public.")?;
+        write.write_str(&encode_b64(self.as_bytes()).map_err(|_| core::fmt::Error)?)
+    }
+}
+
+#[cfg(feature = "v5")]
+impl TryFrom<&str> for AsymmetricPublicKey<V5> {
+    type Error = Error;
+
+    fn try_from(value: &str) -> Result<Self, Self::Error> {
+        let buf = validate_paserk_string(value, "k5", "public", V5::PUBLIC_KEY)?;
+        Self::from(&buf)
+    }
+}
+
+#[cfg(feature = "v6")]
+impl FormatAsPaserk for SymmetricKey<V6> {
+    fn fmt(&self, write: &mut dyn Write) -> core::fmt::Result {
+        write.write_str("k6.local.")?;
+        write.write_str(&encode_b64(self.as_bytes()).map_err(|_| core::fmt::Error)?)
+    }
+}
+
+#[cfg(feature = "v6")]
+impl TryFrom<&str> for SymmetricKey<V6> {
+    type Error = Error;
+
+    fn try_from(value: &str) -> Result<Self, Self::Error> {
+        let mut buf = validate_paserk_string(value, "k6", "local", V6::LOCAL_KEY)?;
+        let ret = Self::from(&buf)?;
+        buf.iter_mut().zeroize();
+
+        Ok(ret)
+    }
+}
+
+#[cfg(feature = "v6")]
+impl FormatAsPaserk for AsymmetricSecretKey<V6> {
+    fn fmt(&self, write: &mut dyn Write) -> core::fmt::Result {
+        write.write_str("k6.secret.")?;
+        write.write_str(&encode_b64(self.as_bytes()).map_err(|_| core::fmt::Error)?)
+    }
+}
+
+#[cfg(feature = "v6")]
+impl TryFrom<&str> for AsymmetricSecretKey<V6> {
+    type Error = Error;
+
+    fn try_from(value: &str) -> Result<Self, Self::Error> {
+        let mut buf = validate_paserk_string(value, "k6", "secret", V6::SECRET_KEY)?;
+        let ret = Self::from(&buf)?;
+        buf.iter_mut().zeroize();
+
+        Ok(ret)
+    }
+}
+
+#[cfg(feature = "v6")]
+impl FormatAsPaserk for AsymmetricPublicKey<V6> {
+    fn fmt(&self, write: &mut dyn Write) -> core::fmt::Result {
+        write.write_str("k6.public.")?;
+        write.write_str(&encode_b64(self.as_bytes()).map_err(|_| core::fmt::Error)?)
+    }
+}
+
+#[cfg(feature = "v6")]
+impl TryFrom<&str> for AsymmetricPublicKey<V6> {
+    type Error = Error;
+
+    fn try_from(value: &str) -> Result<Self, Self::Error> {
+        let buf = validate_paserk_string(value, "k6", "public", V6::PUBLIC_KEY)?;
+        Self::from(&buf)
+    }
+}
+
 #[derive(Debug, Clone)]
 /// PASERK IDs.
 ///
@@ -251,136 +379,134 @@ impl PartialEq<Id> for Id {
 #[cfg(feature = "v3")]
 impl From<&AsymmetricSecretKey<V3>> for Id {
     fn from(key: &AsymmetricSecretKey<V3>) -> Self {
-        let header = String::from("k3.sid.");
-        let mut hasher = sha384::Sha384::new();
-        hasher.update(header.as_bytes()).unwrap();
-
-        let mut paserk_string = String::new();
-        key.fmt(&mut paserk_string).unwrap();
-        hasher.update(paserk_string.as_bytes()).unwrap();
-        let identifier = encode_b64(&hasher.finalize().unwrap().as_ref()[..33]).unwrap();
-        debug_assert_eq!(identifier.len(), 44);
-
-        Self { header, identifier }
+        id_sha384("k3.sid.", key)
     }
 }
 
 #[cfg(feature = "v3")]
 impl From<&AsymmetricPublicKey<V3>> for Id {
     fn from(key: &AsymmetricPublicKey<V3>) -> Self {
-        let header = String::from("k3.pid.");
-        let mut hasher = sha384::Sha384::new();
-        hasher.update(header.as_bytes()).unwrap();
-
-        let mut paserk_string = String::new();
-        key.fmt(&mut paserk_string).unwrap();
-        hasher.update(paserk_string.as_bytes()).unwrap();
-        let identifier = encode_b64(&hasher.finalize().unwrap().as_ref()[..33]).unwrap();
-        debug_assert_eq!(identifier.len(), 44);
-
-        Self { header, identifier }
+        id_sha384("k3.pid.", key)
     }
 }
 
 #[cfg(feature = "v2")]
 impl From<&SymmetricKey<V2>> for Id {
     fn from(key: &SymmetricKey<V2>) -> Self {
-        let header = String::from("k2.lid.");
-        let mut hasher = blake2b::Blake2b::new(33).unwrap();
-        hasher.update(header.as_bytes()).unwrap();
-
-        let mut paserk_string = String::new();
-        key.fmt(&mut paserk_string).unwrap();
-        hasher.update(paserk_string.as_bytes()).unwrap();
-        let identifier = encode_b64(hasher.finalize().unwrap().as_ref()).unwrap();
-        debug_assert_eq!(identifier.len(), 44);
-
-        Self { header, identifier }
+        id_blake2b("k2.lid.", key)
     }
 }
 
 #[cfg(feature = "v4")]
 impl From<&SymmetricKey<V4>> for Id {
     fn from(key: &SymmetricKey<V4>) -> Self {
-        let header = String::from("k4.lid.");
-        let mut hasher = blake2b::Blake2b::new(33).unwrap();
-        hasher.update(header.as_bytes()).unwrap();
-
-        let mut paserk_string = String::new();
-        key.fmt(&mut paserk_string).unwrap();
-        hasher.update(paserk_string.as_bytes()).unwrap();
-        let identifier = encode_b64(hasher.finalize().unwrap().as_ref()).unwrap();
-        debug_assert_eq!(identifier.len(), 44);
-
-        Self { header, identifier }
+        id_blake2b("k4.lid.", key)
     }
 }
 
 #[cfg(feature = "v2")]
 impl From<&AsymmetricSecretKey<V2>> for Id {
     fn from(key: &AsymmetricSecretKey<V2>) -> Self {
-        let header = String::from("k2.sid.");
-        let mut hasher = blake2b::Blake2b::new(33).unwrap();
-        hasher.update(header.as_bytes()).unwrap();
-
-        let mut paserk_string = String::new();
-        key.fmt(&mut paserk_string).unwrap();
-        hasher.update(paserk_string.as_bytes()).unwrap();
-        let identifier = encode_b64(hasher.finalize().unwrap().as_ref()).unwrap();
-        debug_assert_eq!(identifier.len(), 44);
-
-        Self { header, identifier }
+        id_blake2b("k2.sid.", key)
     }
 }
 
 #[cfg(feature = "v4")]
 impl From<&AsymmetricSecretKey<V4>> for Id {
     fn from(key: &AsymmetricSecretKey<V4>) -> Self {
-        let header = String::from("k4.sid.");
-        let mut hasher = blake2b::Blake2b::new(33).unwrap();
-        hasher.update(header.as_bytes()).unwrap();
-
-        let mut paserk_string = String::new();
-        key.fmt(&mut paserk_string).unwrap();
-        hasher.update(paserk_string.as_bytes()).unwrap();
-        let identifier = encode_b64(hasher.finalize().unwrap().as_ref()).unwrap();
-        debug_assert_eq!(identifier.len(), 44);
-
-        Self { header, identifier }
+        id_blake2b("k4.sid.", key)
     }
 }
 
 #[cfg(feature = "v2")]
 impl From<&AsymmetricPublicKey<V2>> for Id {
     fn from(key: &AsymmetricPublicKey<V2>) -> Self {
-        let header = String::from("k2.pid.");
-        let mut hasher = blake2b::Blake2b::new(33).unwrap();
-        hasher.update(header.as_bytes()).unwrap();
-
-        let mut paserk_string = String::new();
-        key.fmt(&mut paserk_string).unwrap();
-        hasher.update(paserk_string.as_bytes()).unwrap();
-        let identifier = encode_b64(hasher.finalize().unwrap().as_ref()).unwrap();
-        debug_assert_eq!(identifier.len(), 44);
-
-        Self { header, identifier }
+        id_blake2b("k2.pid.", key)
     }
 }
 
 #[cfg(feature = "v4")]
 impl From<&AsymmetricPublicKey<V4>> for Id {
     fn from(key: &AsymmetricPublicKey<V4>) -> Self {
-        let header = String::from("k4.pid.");
-        let mut hasher = blake2b::Blake2b::new(33).unwrap();
-        hasher.update(header.as_bytes()).unwrap();
+        id_blake2b("k4.pid.", key)
+    }
+}
 
-        let mut paserk_string = String::new();
-        key.fmt(&mut paserk_string).unwrap();
-        hasher.update(paserk_string.as_bytes()).unwrap();
-        let identifier = encode_b64(hasher.finalize().unwrap().as_ref()).unwrap();
-        debug_assert_eq!(identifier.len(), 44);
+#[cfg(any(feature = "v3", feature = "v5"))]
+/// Calculate a PASERK ID for versions 1, 3 and 5: h || base64url(SHA384(h || p)[0:33]).
+fn id_sha384(header: &str, key: &dyn FormatAsPaserk) -> Id {
+    let mut hasher = sha384::Sha384::new();
+    hasher.update(header.as_bytes()).unwrap();
 
-        Self { header, identifier }
+    let mut paserk_string = String::new();
+    key.fmt(&mut paserk_string).unwrap();
+    hasher.update(paserk_string.as_bytes()).unwrap();
+    let identifier = encode_b64(&hasher.finalize().unwrap().as_ref()[..33]).unwrap();
+    debug_assert_eq!(identifier.len(), 44);
+
+    Id {
+        header: String::from(header),
+        identifier,
+    }
+}
+
+#[cfg(any(feature = "v2", feature = "v4", feature = "v6"))]
+/// Calculate a PASERK ID for versions 2, 4 and 6: h || base64url(BLAKE2b-264(h || p)).
+fn id_blake2b(header: &str, key: &dyn FormatAsPaserk) -> Id {
+    let mut hasher = blake2b::Blake2b::new(33).unwrap();
+    hasher.update(header.as_bytes()).unwrap();
+
+    let mut paserk_string = String::new();
+    key.fmt(&mut paserk_string).unwrap();
+    hasher.update(paserk_string.as_bytes()).unwrap();
+    let identifier = encode_b64(hasher.finalize().unwrap().as_ref()).unwrap();
+    debug_assert_eq!(identifier.len(), 44);
+
+    Id {
+        header: String::from(header),
+        identifier,
+    }
+}
+
+#[cfg(feature = "v5")]
+impl From<&SymmetricKey<V5>> for Id {
+    fn from(key: &SymmetricKey<V5>) -> Self {
+        id_sha384("k5.lid.", key)
+    }
+}
+
+#[cfg(feature = "v5")]
+impl From<&AsymmetricSecretKey<V5>> for Id {
+    fn from(key: &AsymmetricSecretKey<V5>) -> Self {
+        id_sha384("k5.sid.", key)
+    }
+}
+
+#[cfg(feature = "v5")]
+impl From<&AsymmetricPublicKey<V5>> for Id {
+    fn from(key: &AsymmetricPublicKey<V5>) -> Self {
+        id_sha384("k5.pid.", key)
+    }
+}
+
+#[cfg(feature = "v6")]
+impl From<&SymmetricKey<V6>> for Id {
+    fn from(key: &SymmetricKey<V6>) -> Self {
+        id_blake2b("k6.lid.", key)
+    }
+}
+
+#[cfg(feature = "v6")]
+impl From<&AsymmetricSecretKey<V6>> for Id {
+    fn from(key: &AsymmetricSecretKey<V6>) -> Self {
+        id_blake2b("k6.sid.", key)
+    }
+}
+
+#[cfg(feature = "v6")]
+impl From<&AsymmetricPublicKey<V6>> for Id {
+    fn from(key: &AsymmetricPublicKey<V6>) -> Self {
+        id_blake2b("k6.pid.", key)
     }
 }
 
@@ -391,7 +517,13 @@ impl FormatAsPaserk for Id {
     }
 }
 
-#[cfg(any(feature = "v2", feature = "v3", feature = "v4"))]
+#[cfg(any(
+    feature = "v2",
+    feature = "v3",
+    feature = "v4",
+    feature = "v5",
+    feature = "v6"
+))]
 impl TryFrom<&str> for Id {
     type Error = Error;
 
@@ -404,7 +536,9 @@ impl TryFrom<&str> for Id {
         let header = match (split[0], split[1]) {
             ("k2", "lid" | "sid" | "pid")
             | ("k3", "sid" | "pid")
-            | ("k4", "lid" | "sid" | "pid") => format!("{}.{}.", split[0], split[1]),
+            | ("k4", "lid" | "sid" | "pid")
+            | ("k5", "lid" | "sid" | "pid")
+            | ("k6", "lid" | "sid" | "pid") => format!("{}.{}.", split[0], split[1]),
             _ => return Err(Error::PaserkParsing),
         };
 
@@ -415,6 +549,10 @@ impl TryFrom<&str> for Id {
             "k3" => V3::PASERK_ID,
             #[cfg(feature = "v4")]
             "k4" => V4::PASERK_ID,
+            #[cfg(feature = "v5")]
+            "k5" => V5::PASERK_ID,
+            #[cfg(feature = "v6")]
+            "k6" => V6::PASERK_ID,
             _ => return Err(Error::PaserkParsing),
         };
         if split[2].len() != expected_len {
@@ -884,6 +1022,256 @@ mod tests {
         }
     }
 
+    #[cfg(test)]
+    #[cfg(feature = "v5")]
+    mod v5 {
+        use super::*;
+
+        test_id_type!(
+            test_local_k5_id,
+            SymmetricKey,
+            V5,
+            "./test_vectors/PASERK/k5.lid.json"
+        );
+
+        test_id_type!(
+            test_secret_k5_id,
+            AsymmetricSecretKey,
+            V5,
+            "./test_vectors/PASERK/k5.sid.json"
+        );
+
+        test_id_type!(
+            test_public_k5_id,
+            AsymmetricPublicKey,
+            V5,
+            "./test_vectors/PASERK/k5.pid.json"
+        );
+
+        test_paserk_type!(
+            test_local_k5,
+            SymmetricKey,
+            V5,
+            "./test_vectors/PASERK/k5.local.json"
+        );
+
+        test_paserk_type!(
+            test_public_k5,
+            AsymmetricPublicKey,
+            V5,
+            "./test_vectors/PASERK/k5.public.json"
+        );
+
+        test_paserk_type!(
+            test_secret_k5,
+            AsymmetricSecretKey,
+            V5,
+            "./test_vectors/PASERK/k5.secret.json"
+        );
+
+        #[test]
+        fn test_secret_k5_matches_public() {
+            // The secret key is the ML-DSA seed, from which the public key is derived.
+            for path in [
+                "./test_vectors/PASERK/k5.secret.json",
+                "./test_vectors/PASERK/k5.sid.json",
+            ] {
+                let file = File::open(path).unwrap();
+                let reader = BufReader::new(file);
+                let tests: TestFile = serde_json::from_reader(reader).unwrap();
+
+                for test_paserk in tests.tests.iter().filter(|t| !t.expect_fail) {
+                    let sk = AsymmetricSecretKey::<V5>::from(
+                        &hex::decode(test_paserk.key.as_ref().unwrap()).unwrap(),
+                    )
+                    .unwrap();
+                    let expected_pk = AsymmetricPublicKey::<V5>::from(
+                        &hex::decode(test_paserk.public_key.as_ref().unwrap()).unwrap(),
+                    )
+                    .unwrap();
+                    assert_eq!(
+                        AsymmetricPublicKey::<V5>::try_from(&sk).unwrap(),
+                        expected_pk,
+                        "Failed {:?}",
+                        test_paserk.name
+                    );
+                }
+            }
+        }
+
+        #[test]
+        fn test_wrong_version_or_purpose() {
+            let b64_32 = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
+
+            assert!(SymmetricKey::<V5>::try_from(format!("k5.local.{b64_32}").as_str()).is_ok());
+            assert!(SymmetricKey::<V5>::try_from(format!("k6.local.{b64_32}").as_str()).is_err());
+            assert!(SymmetricKey::<V5>::try_from(format!("k4.local.{b64_32}").as_str()).is_err());
+            assert!(SymmetricKey::<V5>::try_from(format!("k5.secret.{b64_32}").as_str()).is_err());
+            assert!(SymmetricKey::<V5>::try_from(format!("k5.public.{b64_32}").as_str()).is_err());
+
+            assert!(
+                AsymmetricSecretKey::<V5>::try_from(format!("k5.secret.{b64_32}").as_str()).is_ok()
+            );
+            assert!(
+                AsymmetricSecretKey::<V5>::try_from(format!("k6.secret.{b64_32}").as_str())
+                    .is_err()
+            );
+            assert!(
+                AsymmetricSecretKey::<V5>::try_from(format!("k4.secret.{b64_32}").as_str())
+                    .is_err()
+            );
+            assert!(
+                AsymmetricSecretKey::<V5>::try_from(format!("k5.local.{b64_32}").as_str()).is_err()
+            );
+
+            let pk = AsymmetricPublicKey::<V5>::try_from(
+                &AsymmetricSecretKey::<V5>::try_from(format!("k5.secret.{b64_32}").as_str())
+                    .unwrap(),
+            )
+            .unwrap();
+            let b64_pk = encode_b64(pk.as_bytes()).unwrap();
+            assert!(
+                AsymmetricPublicKey::<V5>::try_from(format!("k5.public.{b64_pk}").as_str()).is_ok()
+            );
+            assert!(
+                AsymmetricPublicKey::<V5>::try_from(format!("k6.public.{b64_pk}").as_str())
+                    .is_err()
+            );
+            assert!(
+                AsymmetricPublicKey::<V5>::try_from(format!("k5.secret.{b64_pk}").as_str())
+                    .is_err()
+            );
+            assert!(
+                AsymmetricPublicKey::<V5>::try_from(format!("k5.local.{b64_pk}").as_str()).is_err()
+            );
+        }
+    }
+
+    #[cfg(test)]
+    #[cfg(feature = "v6")]
+    mod v6 {
+        use super::*;
+
+        test_id_type!(
+            test_local_k6_id,
+            SymmetricKey,
+            V6,
+            "./test_vectors/PASERK/k6.lid.json"
+        );
+
+        test_id_type!(
+            test_secret_k6_id,
+            AsymmetricSecretKey,
+            V6,
+            "./test_vectors/PASERK/k6.sid.json"
+        );
+
+        test_id_type!(
+            test_public_k6_id,
+            AsymmetricPublicKey,
+            V6,
+            "./test_vectors/PASERK/k6.pid.json"
+        );
+
+        test_paserk_type!(
+            test_local_k6,
+            SymmetricKey,
+            V6,
+            "./test_vectors/PASERK/k6.local.json"
+        );
+
+        test_paserk_type!(
+            test_public_k6,
+            AsymmetricPublicKey,
+            V6,
+            "./test_vectors/PASERK/k6.public.json"
+        );
+
+        test_paserk_type!(
+            test_secret_k6,
+            AsymmetricSecretKey,
+            V6,
+            "./test_vectors/PASERK/k6.secret.json"
+        );
+
+        #[test]
+        fn test_secret_k6_matches_public() {
+            // The secret key is the ML-DSA seed, from which the public key is derived.
+            for path in [
+                "./test_vectors/PASERK/k6.secret.json",
+                "./test_vectors/PASERK/k6.sid.json",
+            ] {
+                let file = File::open(path).unwrap();
+                let reader = BufReader::new(file);
+                let tests: TestFile = serde_json::from_reader(reader).unwrap();
+
+                for test_paserk in tests.tests.iter().filter(|t| !t.expect_fail) {
+                    let sk = AsymmetricSecretKey::<V6>::from(
+                        &hex::decode(test_paserk.key.as_ref().unwrap()).unwrap(),
+                    )
+                    .unwrap();
+                    let expected_pk = AsymmetricPublicKey::<V6>::from(
+                        &hex::decode(test_paserk.public_key.as_ref().unwrap()).unwrap(),
+                    )
+                    .unwrap();
+                    assert_eq!(
+                        AsymmetricPublicKey::<V6>::try_from(&sk).unwrap(),
+                        expected_pk,
+                        "Failed {:?}",
+                        test_paserk.name
+                    );
+                }
+            }
+        }
+
+        #[test]
+        fn test_wrong_version_or_purpose() {
+            let b64_32 = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
+
+            assert!(SymmetricKey::<V6>::try_from(format!("k6.local.{b64_32}").as_str()).is_ok());
+            assert!(SymmetricKey::<V6>::try_from(format!("k5.local.{b64_32}").as_str()).is_err());
+            assert!(SymmetricKey::<V6>::try_from(format!("k4.local.{b64_32}").as_str()).is_err());
+            assert!(SymmetricKey::<V6>::try_from(format!("k6.secret.{b64_32}").as_str()).is_err());
+            assert!(SymmetricKey::<V6>::try_from(format!("k6.public.{b64_32}").as_str()).is_err());
+
+            assert!(
+                AsymmetricSecretKey::<V6>::try_from(format!("k6.secret.{b64_32}").as_str()).is_ok()
+            );
+            assert!(
+                AsymmetricSecretKey::<V6>::try_from(format!("k5.secret.{b64_32}").as_str())
+                    .is_err()
+            );
+            assert!(
+                AsymmetricSecretKey::<V6>::try_from(format!("k4.secret.{b64_32}").as_str())
+                    .is_err()
+            );
+            assert!(
+                AsymmetricSecretKey::<V6>::try_from(format!("k6.local.{b64_32}").as_str()).is_err()
+            );
+
+            let pk = AsymmetricPublicKey::<V6>::try_from(
+                &AsymmetricSecretKey::<V6>::try_from(format!("k6.secret.{b64_32}").as_str())
+                    .unwrap(),
+            )
+            .unwrap();
+            let b64_pk = encode_b64(pk.as_bytes()).unwrap();
+            assert!(
+                AsymmetricPublicKey::<V6>::try_from(format!("k6.public.{b64_pk}").as_str()).is_ok()
+            );
+            assert!(
+                AsymmetricPublicKey::<V6>::try_from(format!("k5.public.{b64_pk}").as_str())
+                    .is_err()
+            );
+            assert!(
+                AsymmetricPublicKey::<V6>::try_from(format!("k6.secret.{b64_pk}").as_str())
+                    .is_err()
+            );
+            assert!(
+                AsymmetricPublicKey::<V6>::try_from(format!("k6.local.{b64_pk}").as_str()).is_err()
+            );
+        }
+    }
+
     #[test]
     #[cfg(all(feature = "v4", feature = "v3"))]
     fn test_partial_eq_id() {
@@ -909,6 +1297,56 @@ mod tests {
             encode_b64([0u8; V4::PUBLIC_KEY * 2]).unwrap()
         );
         assert!(validate_paserk_string(&too_long, "k4", "public", V4::PUBLIC_KEY).is_err());
+    }
+
+    #[test]
+    #[cfg(all(feature = "v5", feature = "v6"))]
+    fn test_id_tryfrom_string_v5_v6() {
+        for header in [
+            "k5.lid.", "k5.sid.", "k5.pid.", "k6.lid.", "k6.sid.", "k6.pid.",
+        ] {
+            let valid = format!("{header}{}", "A".repeat(44));
+            let id = Id::try_from(valid.as_str()).unwrap();
+            let mut buf = String::new();
+            id.fmt(&mut buf).unwrap();
+            assert_eq!(buf, valid);
+
+            assert_eq!(
+                Id::try_from(format!("{header}toosmall").as_str()).unwrap_err(),
+                Error::PaserkParsing
+            );
+            assert_eq!(
+                Id::try_from(format!("{header}{}", "A".repeat(45)).as_str()).unwrap_err(),
+                Error::PaserkParsing
+            );
+        }
+
+        assert_eq!(
+            Id::try_from("k5.nid.something").unwrap_err(),
+            Error::PaserkParsing
+        );
+        assert_eq!(
+            Id::try_from("k6.nid.something").unwrap_err(),
+            Error::PaserkParsing
+        );
+    }
+
+    #[test]
+    #[cfg(all(feature = "v5", feature = "v6"))]
+    fn test_partial_eq_id_v5_v6() {
+        use crate::keys::{AsymmetricKeyPair, Generate};
+
+        let kpv5 = AsymmetricKeyPair::<V5>::generate().unwrap();
+        let kpv6 = AsymmetricKeyPair::<V6>::generate().unwrap();
+        assert_eq!(Id::from(&kpv5.secret), Id::from(&kpv5.secret));
+        assert_ne!(Id::from(&kpv5.secret), Id::from(&kpv5.public));
+        assert_eq!(Id::from(&kpv6.secret), Id::from(&kpv6.secret));
+        assert_ne!(Id::from(&kpv6.secret), Id::from(&kpv6.public));
+
+        // Same key bytes, different version.
+        let skv5 = SymmetricKey::<V5>::from(&[0u8; 32]).unwrap();
+        let skv6 = SymmetricKey::<V6>::from(&[0u8; 32]).unwrap();
+        assert_ne!(Id::from(&skv5), Id::from(&skv6));
     }
 
     #[test]

@@ -2,10 +2,25 @@
 
 use crate::errors::{ClaimValidationError, Error};
 use core::convert::TryFrom;
-use serde_json::Value;
-use std::collections::HashMap;
+use serde_json::{Map, Value};
 use time::format_description::well_known::Rfc3339;
 use time::{Duration, OffsetDateTime};
+
+/// Parse a PASETO DateTime.
+///
+/// DateTime are RFC 3339. Additionally, PASETO spec requires that
+/// "date and time MUST be separated with an uppercase "T", and "Z" MUST be capitalized when used
+/// as a time offset".
+///
+/// src: <https://github.com/paseto-standard/paseto-spec/blob/master/docs/02-Implementation-Guide/04-Claims.md#payload-claims>
+fn parse_datetime(datetime: &str) -> Option<OffsetDateTime> {
+    // `full-date` (YYYY-MM-DD) is always 10 bytes, so the separator is at index 10.
+    if datetime.as_bytes().get(10) != Some(&b'T') || datetime.contains('z') {
+        return None;
+    }
+
+    OffsetDateTime::parse(datetime, &Rfc3339).ok()
+}
 
 #[derive(Debug, PartialEq, Eq, Clone)]
 #[cfg_attr(
@@ -15,7 +30,7 @@ use time::{Duration, OffsetDateTime};
 /// A collection of claims that are passed as payload for a PASETO token.
 pub struct Claims {
     #[cfg_attr(feature = "serde", serde(flatten))]
-    list_of: HashMap<String, Value>,
+    list_of: Map<String, Value>,
 }
 
 impl Claims {
@@ -42,7 +57,7 @@ impl Claims {
     /// - If `core::time::Duration` failed to convert to `time::Duration`
     pub fn new_expires_in(duration: &core::time::Duration) -> Result<Self, Error> {
         let mut claims = Self {
-            list_of: HashMap::new(),
+            list_of: Map::new(),
         };
 
         claims.set_expires_in(duration)?;
@@ -117,7 +132,7 @@ impl Claims {
     /// Return Some(claim value) if claims list contains the `claim`.
     /// None otherwise.
     pub fn remove_claim(&mut self, claim: &str) -> Option<Value> {
-        self.list_of.remove(claim)
+        self.list_of.shift_remove(claim)
     }
 
     /// Set the `iss` claim. If it already exists, replace it with the new.
@@ -165,7 +180,7 @@ impl Claims {
     /// - `exp` is empty
     /// - `exp` cannot be parsed as a ISO 8601 compliant DateTime string.
     pub fn expiration(&mut self, exp: &str) -> Result<(), Error> {
-        if let Ok(_exp_str) = OffsetDateTime::parse(exp, &Rfc3339) {
+        if parse_datetime(exp).is_some() {
             self.list_of.insert("exp".into(), exp.into());
             Ok(())
         } else {
@@ -179,7 +194,7 @@ impl Claims {
     /// - `nbf` is empty
     /// - `nbf` cannot be parsed as a ISO 8601 compliant DateTime string.
     pub fn not_before(&mut self, nbf: &str) -> Result<(), Error> {
-        if let Ok(_nbf_str) = OffsetDateTime::parse(nbf, &Rfc3339) {
+        if parse_datetime(nbf).is_some() {
             self.list_of.insert("nbf".into(), nbf.into());
             Ok(())
         } else {
@@ -193,7 +208,7 @@ impl Claims {
     /// - `iat` is empty
     /// - `iat` cannot be parsed as a ISO 8601 compliant DateTime string.
     pub fn issued_at(&mut self, iat: &str) -> Result<(), Error> {
-        if let Ok(_iat_str) = OffsetDateTime::parse(iat, &Rfc3339) {
+        if parse_datetime(iat).is_some() {
             self.list_of.insert("iat".into(), iat.into());
             Ok(())
         } else {
@@ -236,8 +251,7 @@ impl Claims {
     /// - if any registered claims exist and they are not a `String`
     /// - if `exp`, `nbf` or `iat` exist and they cannot be parsed as `DateTime`
     pub fn from_string(string: &str) -> Result<Self, Error> {
-        let list_of: HashMap<String, Value> =
-            serde_json::from_str(string).map_err(|_| Error::ClaimInvalidJson)?;
+        let list_of = crate::jsonutil::parse_object(string).ok_or(Error::ClaimInvalidJson)?;
 
         // Validate any possible registered claims for their type
         for registered_claim in Self::REGISTERED_CLAIMS {
@@ -247,8 +261,7 @@ impl Claims {
                         || registered_claim == "nbf"
                         || registered_claim == "iat"
                     {
-                        OffsetDateTime::parse(claim_value, &Rfc3339)
-                            .map_err(|_| Error::InvalidClaim)?;
+                        parse_datetime(claim_value).ok_or(Error::InvalidClaim)?;
                     }
                 } else {
                     return Err(Error::InvalidClaim);
@@ -364,8 +377,8 @@ impl ClaimsValidationRules {
 
             if let Some(nbf) = claims.list_of.get("nbf") {
                 if let Some(nbf) = nbf.as_str() {
-                    let nbf = OffsetDateTime::parse(nbf, &Rfc3339)
-                        .map_err(|_| Error::ClaimValidation(ClaimValidationError::ParseNbf))?;
+                    let nbf = parse_datetime(nbf)
+                        .ok_or(Error::ClaimValidation(ClaimValidationError::ParseNbf))?;
                     if current_time < nbf {
                         return Err(Error::ClaimValidation(ClaimValidationError::Nbf));
                     }
@@ -378,8 +391,8 @@ impl ClaimsValidationRules {
 
             if let Some(iat) = claims.list_of.get("iat") {
                 if let Some(iat) = iat.as_str() {
-                    let iat = OffsetDateTime::parse(iat, &Rfc3339)
-                        .map_err(|_| Error::ClaimValidation(ClaimValidationError::ParseIat))?;
+                    let iat = parse_datetime(iat)
+                        .ok_or(Error::ClaimValidation(ClaimValidationError::ParseIat))?;
                     if current_time < iat {
                         return Err(Error::ClaimValidation(ClaimValidationError::Iat));
                     }
@@ -393,8 +406,8 @@ impl ClaimsValidationRules {
 
         if let Some(exp) = claims.list_of.get("exp") {
             if let Some(exp) = exp.as_str() {
-                let exp = OffsetDateTime::parse(exp, &Rfc3339)
-                    .map_err(|_| Error::ClaimValidation(ClaimValidationError::ParseExp))?;
+                let exp = parse_datetime(exp)
+                    .ok_or(Error::ClaimValidation(ClaimValidationError::ParseExp))?;
                 let current_time = OffsetDateTime::now_utc();
 
                 if current_time > exp {
@@ -455,6 +468,48 @@ impl ClaimsValidationRules {
 #[cfg(test)]
 mod test {
     use super::*;
+
+    /// NOTE:
+    /// `Claim` used to be based on `HashMap`. This could cause keys ordering differently
+    /// between different instances.
+    #[test]
+    fn regression_hashmap_random_key_order() {
+        let keys = ["k7", "k2", "k5", "k0", "k6", "k1", "k4", "k3"];
+        let build = || {
+            let mut c = Claims::new().unwrap();
+            for k in keys {
+                c.add_additional(k, "v").unwrap();
+            }
+            c.to_string().unwrap()
+        };
+        let first = build();
+        let pos: Vec<usize> = keys
+            .iter()
+            .map(|k| first.find(&format!("\"{k}\":")).unwrap())
+            .collect();
+        assert!(pos.windows(2).all(|w| w[0] < w[1]), "{first}");
+        for _ in 0..64 {
+            let again = build();
+            let strip = |s: &str| s.replace(|c: char| c.is_ascii_digit(), "");
+            assert_eq!(strip(&again), strip(&first));
+        }
+    }
+
+    #[test]
+    fn keys_keep_insertion_order() {
+        let mut claims = Claims::new().unwrap();
+        claims.add_additional("z", "1").unwrap();
+        claims.add_additional("a", "2").unwrap();
+        claims.remove_claim("exp");
+        claims.add_additional("m", "3").unwrap();
+        let out = claims.to_string().unwrap();
+        let pos = |k: &str| out.find(&format!("\"{k}\":")).unwrap();
+        assert!(pos("z") < pos("a") && pos("a") < pos("m"), "{out}");
+        assert!(!out.contains("\"exp\""));
+
+        let reparsed = Claims::from_string(&out).unwrap();
+        assert_eq!(reparsed.to_string().unwrap(), out);
+    }
 
     #[test]
     fn test_empty_claim_value() {
@@ -1092,5 +1147,30 @@ mod test {
                 .unwrap_err(),
             Error::ClaimValidation(ClaimValidationError::NoStrNbf)
         );
+    }
+
+    #[test]
+    fn test_parse_datetime_uppercase_z_t() {
+        for valid in [
+            "2039-01-01T00:00:00Z",
+            "2039-01-01T00:00:00+00:00",
+            "2039-01-01T00:00:00-05:30",
+            "2039-01-01T00:00:00.123456789Z",
+        ] {
+            assert!(parse_datetime(valid).is_some(), "{valid}");
+        }
+
+        for invalid in [
+            "2039-01-01t00:00:00Z",
+            "2039-01-01T00:00:00z",
+            "2039-01-01t00:00:00z",
+            "2039-01-01 00:00:00Z",
+            "2039-01-01",
+            "",
+            "T",
+            "2039-1-01T00:00:00Z",
+        ] {
+            assert!(parse_datetime(invalid).is_none(), "{invalid}");
+        }
     }
 }

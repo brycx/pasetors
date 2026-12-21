@@ -1,4 +1,4 @@
-![Tests](https://github.com/brycx/pasetors/workflows/Tests/badge.svg) [![Documentation](https://docs.rs/pasetors/badge.svg)](https://docs.rs/pasetors/) [![Crates.io](https://img.shields.io/crates/v/pasetors.svg)](https://crates.io/crates/pasetors) [![Safety Dance](https://img.shields.io/badge/unsafe-forbidden-success.svg)](https://github.com/rust-secure-code/safety-dance/) [![MSRV](https://img.shields.io/badge/MSRV-1.88.0-informational.svg)](https://img.shields.io/badge/MSRV-1.88.0-informational) [![codecov](https://codecov.io/gh/brycx/pasetors/branch/master/graph/badge.svg)](https://codecov.io/gh/brycx/pasetors)
+![Tests](https://github.com/brycx/pasetors/workflows/Tests/badge.svg) [![Documentation](https://docs.rs/pasetors/badge.svg)](https://docs.rs/pasetors/) [![Crates.io](https://img.shields.io/crates/v/pasetors.svg)](https://crates.io/crates/pasetors) [![Safety Dance](https://img.shields.io/badge/unsafe-forbidden-success.svg)](https://github.com/rust-secure-code/safety-dance/) [![MSRV](https://img.shields.io/badge/MSRV-1.89.0-informational.svg)](https://img.shields.io/badge/MSRV-1.89.0-informational) [![codecov](https://codecov.io/gh/brycx/pasetors/branch/master/graph/badge.svg)](https://codecov.io/gh/brycx/pasetors)
 
 ### PASETOrs
 
@@ -7,7 +7,7 @@
 PASETO (Platform-Agnostic SEcurity TOkens) are secure stateless tokens. Read more [here](https://github.com/paragonie/paseto) and at [PASETO.io](https://paseto.io/).
 
 This library includes:
-- [x] Pure-Rust implementation of the Version 4, 3† and 2 protocol
+- [x] Pure-Rust implementation of the Version 6, 5, 4, 3† and 2 protocol
 - [x] PASERK support (limited amount of PASERK-types) with optional `serde` support as well
 - [x] `#![no_std]` (with default-features disabled) and `#![forbid(unsafe_code)]`
 - [x] WASM-friendly (`wasm32-unknown-unknown` using `#![no_std]`)
@@ -26,7 +26,7 @@ This library includes:
 This library has **not undergone any third-party security audit**. Usage is at **own risk**.
 
 ### Minimum Supported Rust Version
-Rust 1.88.0 or later is supported however, the majority of testing happens with latest stable Rust.
+Rust 1.89.0 or later is supported however, the majority of testing happens with latest stable Rust.
 
 MSRV may be changed at any point and will not be considered a SemVer breaking change.
 

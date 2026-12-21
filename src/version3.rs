@@ -158,10 +158,11 @@ impl PublicToken {
     /// The `secret_key` **must** be in big-endian.
     pub fn sign(
         secret_key: &AsymmetricSecretKey<V3>,
-        message: &[u8],
+        message: &str,
         footer: Option<&[u8]>,
         implicit_assert: Option<&[u8]>,
     ) -> Result<String, Error> {
+        let message = message.as_bytes();
         if message.is_empty() {
             return Err(Error::EmptyPayload);
         }
@@ -305,7 +306,7 @@ mod test_regression {
         let sk = AsymmetricSecretKey::<V3>::from(&TEST_SK_BYTES).unwrap();
         for i in 0..64 {
             let message = format!("{}{}", "normalize s on sign", i);
-            let token = PublicToken::sign(&sk, message.as_bytes(), None, None).unwrap();
+            let token = PublicToken::sign(&sk, &message, None, None).unwrap();
             let ut = UntrustedToken::<Public, V3>::try_from(&token).unwrap();
             let sm = ut.untrusted_message();
             let m = ut.untrusted_payload();
@@ -353,7 +354,7 @@ mod test_vectors {
         let message = "this is a signed message";
 
         let token = UntrustedToken::<Public, V3>::try_from(
-            &PublicToken::sign(&sk, message.as_bytes(), Some(b"footer"), Some(b"impl")).unwrap(),
+            &PublicToken::sign(&sk, message, Some(b"footer"), Some(b"impl")).unwrap(),
         )
         .unwrap();
         assert!(PublicToken::verify(&pk, &token, Some(b"footer"), Some(b"impl")).is_ok());
@@ -392,8 +393,7 @@ mod test_vectors {
 
         let message = test.payload.as_ref().unwrap().as_str().unwrap();
 
-        let actual =
-            PublicToken::sign(&sk, message.as_bytes(), footer, Some(implicit_assert)).unwrap();
+        let actual = PublicToken::sign(&sk, message, footer, Some(implicit_assert)).unwrap();
         let ut = UntrustedToken::<Public, V3>::try_from(&actual).unwrap();
         let trusted = PublicToken::verify(&pk, &ut, footer, Some(implicit_assert)).unwrap();
         assert_eq!(trusted.payload(), message);
@@ -524,21 +524,18 @@ mod test_wycheproof_point_compression {
         wycheproof_point_compression("./test_vectors/wycheproof/ecdsa_secp384r1_sha384_test.json");
     }
 }
-
 #[cfg(test)]
 mod test_tokens {
     use super::*;
-    use crate::common::decode_b64;
-    use crate::keys::{AsymmetricKeyPair, Generate};
-    use crate::token::UntrustedToken;
+    use crate::common::tests::test_public_tokens;
 
     // 3-S-2 values
-    const TEST_SK_BYTES: [u8; 48] = [
+    pub(crate) const TEST_SK_BYTES: [u8; 48] = [
         32, 52, 118, 9, 96, 116, 119, 172, 168, 251, 251, 197, 230, 33, 132, 85, 243, 25, 150, 105,
         121, 46, 248, 180, 102, 250, 168, 123, 220, 103, 121, 129, 68, 200, 72, 221, 3, 102, 30,
         237, 90, 198, 36, 97, 52, 12, 234, 150,
     ];
-    const TEST_PK_BYTES: [u8; 49] = [
+    pub(crate) const TEST_PK_BYTES: [u8; 49] = [
         2, 251, 203, 124, 105, 238, 28, 96, 87, 155, 231, 163, 52, 19, 72, 120, 217, 197, 197, 191,
         53, 213, 82, 218, 182, 60, 1, 64, 57, 126, 209, 76, 239, 99, 125, 119, 32, 146, 92, 68,
         105, 158, 163, 14, 114, 135, 76, 114, 251,
@@ -549,241 +546,36 @@ mod test_tokens {
     const FOOTER: &str = "{\"kid\":\"dYkISylxQeecEcHELfzF88UZrwbLolNiCdpzUHGw9Uqn\"}";
     const VALID_PUBLIC_TOKEN: &str = "v3.public.eyJkYXRhIjoidGhpcyBpcyBhIHNpZ25lZCBtZXNzYWdlIiwiZXhwIjoiMjAyMi0wMS0wMVQwMDowMDowMCswMDowMCJ9ZWrbGZ6L0MDK72skosUaS0Dz7wJ_2bMcM6tOxFuCasO9GhwHrvvchqgXQNLQQyWzGC2wkr-VKII71AvkLpC8tJOrzJV1cap9NRwoFzbcXjzMZyxQ0wkshxZxx8ImmNWP.eyJraWQiOiJkWWtJU3lseFFlZWNFY0hFTGZ6Rjg4VVpyd2JMb2xOaUNkcHpVSEd3OVVxbiJ9";
 
-    #[test]
-    fn test_gen_keypair() {
-        let kp = AsymmetricKeyPair::<V3>::generate().unwrap();
-
-        let token = PublicToken::sign(&kp.secret, MESSAGE.as_bytes(), None, None).unwrap();
-
-        let ut = UntrustedToken::<Public, V3>::try_from(&token).unwrap();
-        assert!(PublicToken::verify(&kp.public, &ut, None, None).is_ok());
+    pub(crate) fn test_sk() -> AsymmetricSecretKey<V3> {
+        AsymmetricSecretKey::<V3>::from(&TEST_SK_BYTES).unwrap()
     }
 
-    #[test]
-    fn test_untrusted_token_usage() {
-        // Public
-        let kp = AsymmetricKeyPair::<V3>::generate().unwrap();
-        let token = PublicToken::sign(
-            &kp.secret,
-            MESSAGE.as_bytes(),
-            Some(FOOTER.as_bytes()),
-            None,
-        )
-        .unwrap();
-
-        let untrusted_token = UntrustedToken::<Public, V3>::try_from(token.as_str()).unwrap();
-        assert!(
-            PublicToken::verify(
-                &kp.public,
-                &untrusted_token,
-                Some(untrusted_token.untrusted_footer()),
-                None
-            )
-            .is_ok()
-        );
+    pub(crate) fn test_pk() -> AsymmetricPublicKey<V3> {
+        AsymmetricPublicKey::<V3>::from(&TEST_PK_BYTES).unwrap()
     }
 
-    #[test]
-    fn test_roundtrip_public() {
-        let test_sk = AsymmetricSecretKey::<V3>::from(&TEST_SK_BYTES).unwrap();
-        let test_pk = AsymmetricPublicKey::<V3>::from(&TEST_PK_BYTES).unwrap();
-
-        let token = PublicToken::sign(&test_sk, MESSAGE.as_bytes(), None, None).unwrap();
-        let ut = UntrustedToken::<Public, V3>::try_from(&token).unwrap();
-
-        assert!(PublicToken::verify(&test_pk, &ut, None, None).is_ok());
-    }
-
-    #[test]
-    fn footer_logic() {
-        let test_sk = AsymmetricSecretKey::<V3>::from(&TEST_SK_BYTES).unwrap();
-        let test_pk = AsymmetricPublicKey::<V3>::from(&TEST_PK_BYTES).unwrap();
-        let message =
-            b"{\"data\":\"this is a signed message\",\"exp\":\"2019-01-01T00:00:00+00:00\"}";
-
-        // We create a token with Some(footer) and with None
-        let actual_some = UntrustedToken::<Public, V3>::try_from(
-            &PublicToken::sign(&test_sk, message, Some(FOOTER.as_bytes()), None).unwrap(),
-        )
-        .unwrap();
-        let actual_none = UntrustedToken::<Public, V3>::try_from(
-            &PublicToken::sign(&test_sk, message, None, None).unwrap(),
-        )
-        .unwrap();
-
-        // token = Some(footer) = validate and compare
-        // token = None(footer) = validate only
-
-        // We should be able to validate with None if created with Some() (excludes constant-time
-        // comparison with known value)
-        assert!(PublicToken::verify(&test_pk, &actual_some, None, None).is_ok());
-        // We should be able to validate with Some() if created with Some()
-        assert!(PublicToken::verify(&test_pk, &actual_some, Some(FOOTER.as_bytes()), None).is_ok());
-        // We should NOT be able to validate with Some() if created with None
-        assert!(
-            PublicToken::verify(&test_pk, &actual_none, Some(FOOTER.as_bytes()), None).is_err()
-        );
-    }
-
-    #[test]
-    fn implicit_none_some_empty_is_same() {
-        let test_sk = AsymmetricSecretKey::<V3>::from(&TEST_SK_BYTES).unwrap();
-        let test_pk = AsymmetricPublicKey::<V3>::from(&TEST_PK_BYTES).unwrap();
-        let message =
-            b"{\"data\":\"this is a signed message\",\"exp\":\"2019-01-01T00:00:00+00:00\"}";
-        let implicit = b"";
-
-        let actual_some = UntrustedToken::<Public, V3>::try_from(
-            &PublicToken::sign(&test_sk, message, None, Some(implicit)).unwrap(),
-        )
-        .unwrap();
-        let actual_none = UntrustedToken::<Public, V3>::try_from(
-            &PublicToken::sign(&test_sk, message, None, None).unwrap(),
-        )
-        .unwrap();
-
-        assert!(PublicToken::verify(&test_pk, &actual_none, None, Some(implicit)).is_ok());
-        assert!(PublicToken::verify(&test_pk, &actual_some, None, None).is_ok());
-    }
-
-    #[test]
-    // NOTE: See https://github.com/paseto-standard/paseto-spec/issues/17
-    fn empty_payload() {
-        let test_sk = AsymmetricSecretKey::<V3>::from(&TEST_SK_BYTES).unwrap();
-
-        assert_eq!(
-            PublicToken::sign(&test_sk, b"", None, None).unwrap_err(),
-            Error::EmptyPayload
-        );
-    }
-
-    #[test]
-    fn err_on_modified_footer() {
-        let test_pk = AsymmetricPublicKey::<V3>::from(&TEST_PK_BYTES).unwrap();
-
-        assert_eq!(
-            PublicToken::verify(
-                &test_pk,
-                &UntrustedToken::<Public, V3>::try_from(VALID_PUBLIC_TOKEN).unwrap(),
-                Some(FOOTER.replace("kid", "mid").as_bytes()),
-                None
-            )
-            .unwrap_err(),
-            Error::TokenValidation
-        );
-    }
-
-    #[test]
-    fn err_on_wrong_implicit_assert() {
-        let test_pk = AsymmetricPublicKey::<V3>::from(&TEST_PK_BYTES).unwrap();
-        assert!(
-            PublicToken::verify(
-                &test_pk,
-                &UntrustedToken::<Public, V3>::try_from(VALID_PUBLIC_TOKEN).unwrap(),
-                Some(FOOTER.as_bytes()),
-                None
-            )
-            .is_ok()
-        );
-        assert_eq!(
-            PublicToken::verify(
-                &test_pk,
-                &UntrustedToken::<Public, V3>::try_from(VALID_PUBLIC_TOKEN).unwrap(),
-                Some(FOOTER.as_bytes()),
-                Some(b"WRONG IMPLICIT")
-            )
-            .unwrap_err(),
-            Error::TokenValidation
-        );
-    }
-
-    #[test]
-    fn err_on_footer_in_token_none_supplied() {
-        let test_pk = AsymmetricPublicKey::<V3>::from(&TEST_PK_BYTES).unwrap();
-
-        assert_eq!(
-            PublicToken::verify(
-                &test_pk,
-                &UntrustedToken::<Public, V3>::try_from(VALID_PUBLIC_TOKEN).unwrap(),
-                Some(b""),
-                None
-            )
-            .unwrap_err(),
-            Error::TokenValidation
-        );
-    }
-
-    #[test]
-    fn err_on_no_footer_in_token_some_supplied() {
-        let test_pk = AsymmetricPublicKey::<V3>::from(&TEST_PK_BYTES).unwrap();
-
-        let split_public = VALID_PUBLIC_TOKEN.split('.').collect::<Vec<&str>>();
-        let invalid_public: String = format!(
-            "{}.{}.{}",
-            split_public[0], split_public[1], split_public[2]
-        );
-
-        assert_eq!(
-            PublicToken::verify(
-                &test_pk,
-                &UntrustedToken::<Public, V3>::try_from(&invalid_public).unwrap(),
-                Some(FOOTER.as_bytes()),
-                None
-            )
-            .unwrap_err(),
-            Error::TokenValidation
-        );
-    }
-
-    #[test]
-    fn err_on_modified_signature() {
-        let test_pk = AsymmetricPublicKey::<V3>::from(&TEST_PK_BYTES).unwrap();
-
-        let mut split_public = VALID_PUBLIC_TOKEN.split('.').collect::<Vec<&str>>();
-        let mut bad_sig = decode_b64(split_public[2]).unwrap();
-        bad_sig.copy_within(0..32, 32);
-        let tmp = encode_b64(bad_sig).unwrap();
-        split_public[2] = &tmp;
-        let invalid_public: String = format!(
-            "{}.{}.{}.{}",
-            split_public[0], split_public[1], split_public[2], split_public[3]
-        );
-
-        assert_eq!(
-            PublicToken::verify(
-                &test_pk,
-                &UntrustedToken::<Public, V3>::try_from(&invalid_public).unwrap(),
-                Some(FOOTER.as_bytes()),
-                None
-            )
-            .unwrap_err(),
-            Error::TokenValidation
-        );
-    }
-
-    #[test]
-    fn err_on_invalid_public_secret_key() {
-        let mut pk_bytes = [0u8; 49];
+    fn bad_pk() -> AsymmetricPublicKey<V3> {
+        let mut pk_bytes = [0u8; V3::PUBLIC_KEY];
         pk_bytes[0] = 2;
-        let bad_pk = AsymmetricPublicKey::<V3>::from(&pk_bytes).unwrap();
-
-        assert_eq!(
-            PublicToken::verify(
-                &bad_pk,
-                &UntrustedToken::<Public, V3>::try_from(VALID_PUBLIC_TOKEN).unwrap(),
-                Some(FOOTER.as_bytes()),
-                None
-            )
-            .unwrap_err(),
-            Error::TokenValidation
-        );
+        AsymmetricPublicKey::<V3>::from(&pk_bytes).unwrap()
     }
+
+    fn valid_public_token() -> String {
+        String::from(VALID_PUBLIC_TOKEN)
+    }
+
+    // ECDSA signatures created by this implementation are randomized.
+    test_public_tokens!(V3, deterministic = false);
 }
 
 #[cfg(test)]
 mod test_keys {
     use super::*;
+    use crate::common::tests::test_asymmetric_keys;
     use crate::keys::SymmetricKey;
+    use crate::version3::test_tokens::{test_pk, test_sk};
+
+    test_asymmetric_keys!(V3);
 
     #[test]
     #[should_panic]
@@ -809,24 +601,6 @@ mod test_keys {
     }
 
     #[test]
-    fn try_from_secret_to_public() {
-        let kpv3 = AsymmetricKeyPair::<V3>::generate().unwrap();
-        let pubv3 = AsymmetricPublicKey::<V3>::try_from(&kpv3.secret).unwrap();
-        assert_eq!(pubv3.as_bytes(), kpv3.public.as_bytes());
-        assert_eq!(pubv3, kpv3.public);
-    }
-
-    #[test]
-    fn test_trait_impls() {
-        let debug = format!("{:?}", AsymmetricKeyPair::<V3>::generate().unwrap().secret);
-        assert_eq!(debug, "AsymmetricSecretKey {***OMITTED***}");
-
-        let randomv = AsymmetricKeyPair::<V3>::generate().unwrap();
-        let randomv2 = AsymmetricKeyPair::<V3>::generate().unwrap();
-        assert_ne!(randomv.secret, randomv2.secret);
-    }
-
-    #[test]
     fn test_invalid_pk() {
         let uc_badlen = [0u8; 96];
         let mut uc_badtag = [0u8; 97];
@@ -840,12 +614,5 @@ mod test_keys {
         let mut kpv3 = AsymmetricKeyPair::<V3>::generate().unwrap();
         kpv3.public.bytes[0] = 0x04;
         assert!(UncompressedPublicKey::try_from(&kpv3.public).is_err());
-    }
-
-    #[test]
-    fn test_clone() {
-        let kp = AsymmetricKeyPair::<V3>::generate().unwrap();
-        assert_eq!(kp.secret, kp.secret.clone());
-        assert_eq!(kp.public, kp.public.clone());
     }
 }
