@@ -97,14 +97,3 @@ v5 = ["orion", "aes", "ctr"]
 v6 = ["orion"]
 paserk = ["orion"]
 
-[[example]]
-name = "migrate_public_v4_to_v6"
-required-features = ["std", "v4", "v6"]
-
-[[example]]
-name = "migrate_local_v4_to_v6"
-required-features = ["std", "v4", "v6"]
-
-[[example]]
-name = "migrate_public_v3_to_v5"
-required-features = ["std", "v3", "v5"]
