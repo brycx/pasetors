@@ -4,13 +4,12 @@ use crate::errors::Error;
 #[cfg(feature = "paserk")]
 use crate::paserk::{FormatAsPaserk, Id};
 use regex::Regex;
-use serde_json::Value;
-use std::collections::HashMap;
+use serde_json::{Map, Value};
 
 #[derive(Debug, PartialEq, Eq, Clone)]
 /// A footer with optional claims that are JSON-encoded.
 pub struct Footer {
-    list_of: HashMap<String, Value>,
+    list_of: Map<String, Value>,
     max_keys: usize,
     max_len: usize,
 }
@@ -67,7 +66,7 @@ impl Footer {
     /// Create a new `Footer` instance.
     pub fn new() -> Self {
         Self {
-            list_of: HashMap::new(),
+            list_of: Map::new(),
             max_keys: Self::DEFAULT_MAX_KEYS,
             max_len: Self::DEFAULT_MAX_LEN,
         }
@@ -150,7 +149,7 @@ impl Footer {
     /// Errors:
     /// - `string` does not decode as valid JSON
     /// - `string` top-most JSON object does not decode to a map
-    /// - TODO: `string` contains objects with duplicate key names
+    /// - `string` contains objects with duplicate key names
     /// - if any registered claims exist and they are not a `String`
     /// - Parsing JSON maps and arrays that are more than 128 layers deep
     /// - Maximum number of named keys is exceeded

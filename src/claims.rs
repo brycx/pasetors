@@ -2,8 +2,7 @@
 
 use crate::errors::{ClaimValidationError, Error};
 use core::convert::TryFrom;
-use serde_json::Value;
-use std::collections::HashMap;
+use serde_json::{Map, Value};
 use time::format_description::well_known::Rfc3339;
 use time::{Duration, OffsetDateTime};
 
@@ -31,7 +30,7 @@ fn parse_datetime(datetime: &str) -> Option<OffsetDateTime> {
 /// A collection of claims that are passed as payload for a PASETO token.
 pub struct Claims {
     #[cfg_attr(feature = "serde", serde(flatten))]
-    list_of: HashMap<String, Value>,
+    list_of: Map<String, Value>,
 }
 
 impl Claims {
@@ -58,7 +57,7 @@ impl Claims {
     /// - If `core::time::Duration` failed to convert to `time::Duration`
     pub fn new_expires_in(duration: &core::time::Duration) -> Result<Self, Error> {
         let mut claims = Self {
-            list_of: HashMap::new(),
+            list_of: Map::new(),
         };
 
         claims.set_expires_in(duration)?;
@@ -133,7 +132,7 @@ impl Claims {
     /// Return Some(claim value) if claims list contains the `claim`.
     /// None otherwise.
     pub fn remove_claim(&mut self, claim: &str) -> Option<Value> {
-        self.list_of.remove(claim)
+        self.list_of.shift_remove(claim)
     }
 
     /// Set the `iss` claim. If it already exists, replace it with the new.

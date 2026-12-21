@@ -4,7 +4,6 @@ use alloc::vec::Vec;
 use core::fmt;
 use serde::de::{self, Deserialize, Deserializer, MapAccess, SeqAccess, Visitor};
 use serde_json::{Map, Number, Value};
-use std::collections::HashMap;
 
 /// JSON parsing impl as normal but checking that maps have unique keys.
 ///
@@ -95,9 +94,9 @@ impl<'de> Visitor<'de> for UniqueKeysVisitor {
 /// Returns None if:
 /// - Invalid JSON
 /// - Duplicate map keys are found
-pub(crate) fn parse_object(json: &str) -> Option<HashMap<String, Value>> {
+pub(crate) fn parse_object(json: &str) -> Option<Map<String, Value>> {
     match serde_json::from_str::<UniqueKeysValue>(json) {
-        Ok(UniqueKeysValue(Value::Object(map))) => Some(map.into_iter().collect()),
+        Ok(UniqueKeysValue(Value::Object(map))) => Some(map),
         _ => None,
     }
 }
@@ -111,7 +110,7 @@ mod tests {
         let parsed =
             parse_object(r#"{"a":1,"b":-2,"c":1.5,"d":"s","e":null,"f":true,"g":[1,{"h":2}]}"#)
                 .unwrap();
-        let expected: HashMap<String, Value> = serde_json::from_str(
+        let expected: Map<String, Value> = serde_json::from_str(
             r#"{"a":1,"b":-2,"c":1.5,"d":"s","e":null,"f":true,"g":[1,{"h":2}]}"#,
         )
         .unwrap();
