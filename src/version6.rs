@@ -53,8 +53,6 @@ impl Version for V6 {
             return Err(Error::Key);
         }
 
-        // TODO: Add Orion's key checks for FIPS here?
-
         Ok(())
     }
 
@@ -62,8 +60,6 @@ impl Version for V6 {
         if key_bytes.len() != Self::PUBLIC_KEY {
             return Err(Error::Key);
         }
-
-        // TODO: Add Orion's key checks for FIPS here?
 
         Ok(())
     }
