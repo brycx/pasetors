@@ -10,6 +10,7 @@ __Date:__ TBD.
 - Add support for PASETO v5/v6 post-quantumn verions. 
 - An explicitly empty expected footer (`Some(b"")`) now matches a token without a footer, instead of being rejected.
 - Fix panic in `AsymmetricSecretKey::<V2>`/`<V4>` construction (including PASERK parsing) if seed is all-zero.
+- Bump MSRV to `1.89.0`
 
 ### 0.8.1
 
