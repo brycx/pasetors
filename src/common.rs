@@ -504,6 +504,88 @@ pub(crate) mod tests {
     }
     pub(crate) use test_public_tokens;
 
+    macro_rules! test_hedged_public_tokens {
+        ($version:ident) => {
+            #[test]
+            fn hedged_roundtrip_public() {
+                for (footer, implicit) in [
+                    (None, None),
+                    (Some(FOOTER.as_bytes()), None),
+                    (None, Some(&b"implicit"[..])),
+                    (Some(FOOTER.as_bytes()), Some(&b"implicit"[..])),
+                ] {
+                    let token =
+                        PublicToken::sign_hedged(&test_sk(), MESSAGE, footer, implicit).unwrap();
+                    let ut = UntrustedToken::<Public, $version>::try_from(&token).unwrap();
+                    let trusted = PublicToken::verify(&test_pk(), &ut, footer, implicit).unwrap();
+                    assert_eq!(trusted.payload(), MESSAGE);
+                    assert_eq!(trusted.footer(), footer.unwrap_or(&[]));
+                    assert_eq!(trusted.implicit_assert(), implicit.unwrap_or(&[]));
+                }
+            }
+
+            #[test]
+            fn hedged_signatures_are_randomized() {
+                let hedged1 = PublicToken::sign_hedged(&test_sk(), MESSAGE, None, None).unwrap();
+                let hedged2 = PublicToken::sign_hedged(&test_sk(), MESSAGE, None, None).unwrap();
+                let det1 = PublicToken::sign(&test_sk(), MESSAGE, None, None).unwrap();
+                let det2 = PublicToken::sign(&test_sk(), MESSAGE, None, None).unwrap();
+
+                assert_eq!(det1, det2);
+                assert_ne!(hedged1, hedged2);
+                assert_ne!(hedged1, det1);
+                assert_eq!(hedged1.split('.').count(), det1.split('.').count());
+                for t in [&hedged1, &hedged2, &det1] {
+                    let ut = UntrustedToken::<Public, $version>::try_from(t).unwrap();
+                    assert!(PublicToken::verify(&test_pk(), &ut, None, None).is_ok());
+                }
+            }
+
+            #[test]
+            fn hedged_explicit_rnd_is_reproducible() {
+                let rnd_a = ExplicitRandom::from([1u8; 32]);
+                let rnd_b = ExplicitRandom::from([2u8; 32]);
+                let sign =
+                    |rnd| PublicToken::sign_with_rnd(&test_sk(), MESSAGE, None, None, rnd).unwrap();
+                assert_eq!(sign(&rnd_a), sign(&rnd_a));
+                assert_ne!(sign(&rnd_a), sign(&rnd_b));
+                let ut = UntrustedToken::<Public, $version>::try_from(&sign(&rnd_a)).unwrap();
+                assert!(PublicToken::verify(&test_pk(), &ut, None, None).is_ok());
+            }
+
+            #[test]
+            fn hedged_err_on_wrong_inputs() {
+                let token = PublicToken::sign_hedged(
+                    &test_sk(),
+                    MESSAGE,
+                    Some(FOOTER.as_bytes()),
+                    Some(b"i"),
+                )
+                .unwrap();
+                let ut = UntrustedToken::<Public, $version>::try_from(&token).unwrap();
+                assert!(
+                    PublicToken::verify(&test_pk(), &ut, Some(FOOTER.as_bytes()), Some(b"i"))
+                        .is_ok()
+                );
+                assert!(
+                    PublicToken::verify(&test_pk(), &ut, Some(FOOTER.as_bytes()), Some(b"x"))
+                        .is_err()
+                );
+                assert!(PublicToken::verify(&test_pk(), &ut, Some(b"other"), Some(b"i")).is_err());
+                assert!(
+                    PublicToken::verify(&bad_pk(), &ut, Some(FOOTER.as_bytes()), Some(b"i"))
+                        .is_err()
+                );
+                assert_eq!(
+                    PublicToken::sign_hedged(&test_sk(), "", None, None).unwrap_err(),
+                    Error::EmptyPayload
+                );
+            }
+        };
+    }
+
+    pub(crate) use test_hedged_public_tokens;
+
     /// Needs:
     /// - `MESSAGE: &str`
     /// - `LOCAL_MESSAGE: &str`

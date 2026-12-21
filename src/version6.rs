@@ -22,6 +22,7 @@ use xchacha20::SecretKey as EncKey;
 
 use orion::KP;
 use orion::hazardous::dsa::mldsa44;
+use zeroize::Zeroizing;
 
 #[derive(Debug, PartialEq, Eq, Clone)]
 /// Version 6 of the PASETO spec.
@@ -115,12 +116,43 @@ impl PublicToken {
     /// The header and purpose for the public token: `v6.public.`.
     pub const HEADER: &'static str = "v6.public.";
 
-    /// Create a public token.
+    /// Create a public token, using deterministic signing.
     pub fn sign(
         secret_key: &AsymmetricSecretKey<V6>,
         message: &str,
         footer: Option<&[u8]>,
         implicit_assert: Option<&[u8]>,
+    ) -> Result<String, Error> {
+        Self::sign_with_rnd(
+            secret_key,
+            message,
+            footer,
+            implicit_assert,
+            &mldsa44::ExplicitRandom::deterministic(),
+        )
+    }
+
+    /// Create a public token, using hedged signing. This is the recommended approach.
+    pub fn sign_hedged(
+        secret_key: &AsymmetricSecretKey<V6>,
+        message: &str,
+        footer: Option<&[u8]>,
+        implicit_assert: Option<&[u8]>,
+    ) -> Result<String, Error> {
+        let mut rnd_bytes = Zeroizing::new([0u8; 32]);
+        getrandom::fill(rnd_bytes.as_mut())?;
+        let rnd = mldsa44::ExplicitRandom::from(*rnd_bytes);
+
+        Self::sign_with_rnd(secret_key, message, footer, implicit_assert, &rnd)
+    }
+
+    /// Sign using the supplied `rnd`. The all-zero value is deterministic signing.
+    pub(crate) fn sign_with_rnd(
+        secret_key: &AsymmetricSecretKey<V6>,
+        message: &str,
+        footer: Option<&[u8]>,
+        implicit_assert: Option<&[u8]>,
+        rnd: &mldsa44::ExplicitRandom,
     ) -> Result<String, Error> {
         let message = message.as_bytes();
         if message.is_empty() {
@@ -135,11 +167,9 @@ impl PublicToken {
         let i = implicit_assert.unwrap_or(&[]);
         let m2 = pae::pae(&[kp.public().as_ref(), Self::HEADER.as_bytes(), message, f, i])?;
 
-        // TODO: According to spec both hedged/randomized and deterministic is allowed
-        // Deterministic is probably needed for test vectors, but should the ehdged be preferred?
         let sig = kp
             .private()
-            .sign_deterministic(&m2, &[])
+            .sign_with_rnd(&m2, &[], rnd)
             .map_err(|_| Error::Signing)?;
         debug_assert_eq!(sig.as_ref().len(), V6::PUBLIC_SIG);
 
@@ -338,7 +368,10 @@ mod test_vectors {
 #[cfg(test)]
 mod test_tokens {
     use super::*;
-    use crate::common::tests::{test_local_tokens, test_public_tokens, test_spec_conformance};
+    use crate::common::tests::{
+        test_hedged_public_tokens, test_local_tokens, test_public_tokens, test_spec_conformance,
+    };
+    use mldsa44::ExplicitRandom;
 
     pub(crate) const TEST_LOCAL_SK_BYTES: [u8; 32] = [
         112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129,
@@ -393,6 +426,7 @@ mod test_tokens {
     }
 
     test_public_tokens!(V6, deterministic = true);
+    test_hedged_public_tokens!(V6);
     test_local_tokens!(V6);
     test_spec_conformance!(V6);
 

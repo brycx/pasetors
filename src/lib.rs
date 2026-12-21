@@ -273,6 +273,8 @@ pub mod public {
     use crate::version6::V6;
 
     /// Create a public token using the latest PASETO version (v6).
+    ///
+    /// Uses hedged signing (randomized, see [`version6::PublicToken::sign_hedged`]).
     pub fn sign(
         secret_key: &AsymmetricSecretKey<V6>,
         message: &Claims,
@@ -280,13 +282,13 @@ pub mod public {
         implicit_assert: Option<&[u8]>,
     ) -> Result<String, Error> {
         match footer {
-            Some(f) => version6::PublicToken::sign(
+            Some(f) => version6::PublicToken::sign_hedged(
                 secret_key,
                 &message.to_string()?,
                 Some(f.to_string()?.as_bytes()),
                 implicit_assert,
             ),
-            None => version6::PublicToken::sign(
+            None => version6::PublicToken::sign_hedged(
                 secret_key,
                 &message.to_string()?,
                 None,
