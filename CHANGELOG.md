@@ -1,6 +1,6 @@
 ### 0.9.0
 
-__Date:__ TBD.
+__Date:__ December 21, 2026.
 - (BREAKING) `pasetors::local` and `pasetors::public` now use version 6 (previously 4).
   - (BREAKING) Default features are now `std`, `paserk` and `v6`.
 - (BREAKING) `Footer::DISALLOWED_FOOTER` now also contains the `k5` and `k6` key types.
