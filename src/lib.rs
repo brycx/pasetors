@@ -282,13 +282,13 @@ pub mod public {
         match footer {
             Some(f) => version6::PublicToken::sign(
                 secret_key,
-                message.to_string()?.as_bytes(),
+                &message.to_string()?,
                 Some(f.to_string()?.as_bytes()),
                 implicit_assert,
             ),
             None => version6::PublicToken::sign(
                 secret_key,
-                message.to_string()?.as_bytes(),
+                &message.to_string()?,
                 None,
                 implicit_assert,
             ),
@@ -344,13 +344,13 @@ pub mod local {
         match footer {
             Some(f) => version6::LocalToken::encrypt(
                 secret_key,
-                message.to_string()?.as_bytes(),
+                &message.to_string()?,
                 Some(f.to_string()?.as_bytes()),
                 implicit_assert,
             ),
             None => version6::LocalToken::encrypt(
                 secret_key,
-                message.to_string()?.as_bytes(),
+                &message.to_string()?,
                 None,
                 implicit_assert,
             ),

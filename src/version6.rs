@@ -118,10 +118,11 @@ impl PublicToken {
     /// Create a public token.
     pub fn sign(
         secret_key: &AsymmetricSecretKey<V6>,
-        message: &[u8],
+        message: &str,
         footer: Option<&[u8]>,
         implicit_assert: Option<&[u8]>,
     ) -> Result<String, Error> {
+        let message = message.as_bytes();
         if message.is_empty() {
             return Err(Error::EmptyPayload);
         }
@@ -231,10 +232,11 @@ impl LocalToken {
     pub(crate) fn encrypt_with_nonce(
         secret_key: &SymmetricKey<V6>,
         nonce: &[u8],
-        message: &[u8],
+        message: &str,
         footer: Option<&[u8]>,
         implicit_assert: Option<&[u8]>,
     ) -> Result<String, Error> {
+        let message = message.as_bytes();
         debug_assert_eq!(nonce.len(), V6::LOCAL_NONCE);
         let f = footer.unwrap_or(&[]);
         let i = implicit_assert.unwrap_or(&[]);
@@ -275,7 +277,7 @@ impl LocalToken {
     /// Create a local token.
     pub fn encrypt(
         secret_key: &SymmetricKey<V6>,
-        message: &[u8],
+        message: &str,
         footer: Option<&[u8]>,
         implicit_assert: Option<&[u8]>,
     ) -> Result<String, Error> {
@@ -376,20 +378,14 @@ mod test_tokens {
     }
 
     fn valid_public_token() -> String {
-        PublicToken::sign(
-            &test_sk(),
-            MESSAGE.as_bytes(),
-            Some(FOOTER.as_bytes()),
-            None,
-        )
-        .unwrap()
+        PublicToken::sign(&test_sk(), MESSAGE, Some(FOOTER.as_bytes()), None).unwrap()
     }
 
     fn valid_local_token() -> String {
         LocalToken::encrypt_with_nonce(
             &test_local_sk(),
             &TEST_NONCE,
-            MESSAGE.as_bytes(),
+            MESSAGE,
             Some(FOOTER.as_bytes()),
             None,
         )
@@ -399,6 +395,51 @@ mod test_tokens {
     test_public_tokens!(V6, deterministic = true);
     test_local_tokens!(V6);
     test_spec_conformance!(V6);
+
+    #[test]
+    fn non_utf8_payload_from_foreign_issuer_is_rejected() {
+        let bad = [0xffu8, 0xfe, 0x7b, 0x7d];
+
+        let sk = test_sk();
+        let kp = mldsa44::KeyPair::new(mldsa44::Seed::try_from(sk.as_bytes()).unwrap()).unwrap();
+        let m2 = pae::pae(&[
+            kp.public().as_ref(),
+            PublicToken::HEADER.as_bytes(),
+            &bad,
+            &[],
+            &[],
+        ])
+        .unwrap();
+        let sig = kp.private().sign_deterministic(&m2, &[]).unwrap();
+        let mut body = bad.to_vec();
+        body.extend_from_slice(sig.as_ref());
+        let token = format!("{}{}", PublicToken::HEADER, encode_b64(body).unwrap());
+        let ut = UntrustedToken::<Public, V6>::try_from(token.as_str()).unwrap();
+        assert_eq!(
+            PublicToken::verify(&test_pk(), &ut, None, None).unwrap_err(),
+            Error::PayloadInvalidUtf8
+        );
+
+        let key = test_local_sk();
+        let (enc_key, n2, auth_key) = LocalToken::key_split(key.as_bytes(), &TEST_NONCE).unwrap();
+        let mut c = bad.to_vec();
+        xchacha20::XChaCha20::new(&enc_key, &n2)
+            .xor_keystream_into(&mut c)
+            .unwrap();
+        let pre = pae::pae(&[LocalToken::HEADER.as_bytes(), &TEST_NONCE, &c, &[], &[]]).unwrap();
+        let mut mac = Blake2b::new(&auth_key, V6::LOCAL_TAG).unwrap();
+        mac.update(&pre).unwrap();
+        let tag = mac.finalize().unwrap();
+        let mut body = TEST_NONCE.to_vec();
+        body.extend_from_slice(&c);
+        body.extend_from_slice(tag.unprotected_as_ref());
+        let token = format!("{}{}", LocalToken::HEADER, encode_b64(body).unwrap());
+        let ut = UntrustedToken::<Local, V6>::try_from(token.as_str()).unwrap();
+        assert_eq!(
+            LocalToken::decrypt(&key, &ut, None, None).unwrap_err(),
+            Error::PayloadInvalidUtf8
+        );
+    }
 }
 
 #[cfg(test)]

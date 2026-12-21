@@ -117,10 +117,11 @@ impl PublicToken {
     /// Create a public token.
     pub fn sign(
         secret_key: &AsymmetricSecretKey<V5>,
-        message: &[u8],
+        message: &str,
         footer: Option<&[u8]>,
         implicit_assert: Option<&[u8]>,
     ) -> Result<String, Error> {
+        let message = message.as_bytes();
         if message.is_empty() {
             return Err(Error::EmptyPayload);
         }
@@ -234,10 +235,11 @@ impl LocalToken {
     pub(crate) fn encrypt_with_nonce(
         secret_key: &SymmetricKey<V5>,
         nonce: &[u8],
-        message: &[u8],
+        message: &str,
         footer: Option<&[u8]>,
         implicit_assert: Option<&[u8]>,
     ) -> Result<String, Error> {
+        let message = message.as_bytes();
         debug_assert_eq!(nonce.len(), V5::LOCAL_NONCE);
         let f = footer.unwrap_or(&[]);
         let i = implicit_assert.unwrap_or(&[]);
@@ -275,7 +277,7 @@ impl LocalToken {
     /// Create a local token.
     pub fn encrypt(
         secret_key: &SymmetricKey<V5>,
-        message: &[u8],
+        message: &str,
         footer: Option<&[u8]>,
         implicit_assert: Option<&[u8]>,
     ) -> Result<String, Error> {
@@ -337,6 +339,7 @@ mod test_vectors {
 mod test_tokens {
     use super::*;
     use crate::common::tests::{test_local_tokens, test_public_tokens, test_spec_conformance};
+    use aes::cipher::{BlockCipherEncrypt, KeyInit};
 
     pub(crate) const TEST_LOCAL_SK_BYTES: [u8; 32] = [
         112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129,
@@ -376,20 +379,14 @@ mod test_tokens {
     }
 
     fn valid_public_token() -> String {
-        PublicToken::sign(
-            &test_sk(),
-            MESSAGE.as_bytes(),
-            Some(FOOTER.as_bytes()),
-            None,
-        )
-        .unwrap()
+        PublicToken::sign(&test_sk(), MESSAGE, Some(FOOTER.as_bytes()), None).unwrap()
     }
 
     fn valid_local_token() -> String {
         LocalToken::encrypt_with_nonce(
             &test_local_sk(),
             &TEST_NONCE,
-            MESSAGE.as_bytes(),
+            MESSAGE,
             Some(FOOTER.as_bytes()),
             None,
         )
@@ -399,6 +396,91 @@ mod test_tokens {
     test_public_tokens!(V5, deterministic = true);
     test_local_tokens!(V5);
     test_spec_conformance!(V5);
+
+    #[test]
+    fn non_utf8_payload_from_foreign_issuer_is_rejected() {
+        let bad = [0xffu8, 0xfe, 0x7b, 0x7d];
+
+        // public: sign raw bytes by hand.
+        let sk = test_sk();
+        let kp = mldsa87::KeyPair::new(mldsa87::Seed::try_from(sk.as_bytes()).unwrap()).unwrap();
+        let m2 = pae::pae(&[
+            kp.public().as_ref(),
+            PublicToken::HEADER.as_bytes(),
+            &bad,
+            &[],
+            &[],
+        ])
+        .unwrap();
+        let sig = kp.private().sign_deterministic(&m2, &[]).unwrap();
+        let mut body = bad.to_vec();
+        body.extend_from_slice(sig.as_ref());
+        let token = format!("{}{}", PublicToken::HEADER, encode_b64(body).unwrap());
+        let ut = UntrustedToken::<Public, V5>::try_from(token.as_str()).unwrap();
+        assert_eq!(
+            PublicToken::verify(&test_pk(), &ut, None, None).unwrap_err(),
+            Error::PayloadInvalidUtf8
+        );
+    }
+
+    // Spec: Common.md "AES-256-CTR Counter Encoding". The nonce as initial counter block,
+    // incremented as full 128-bit big-endian intege for a given block.
+    fn keystream(key: &[u8; 32], iv: [u8; 16], blocks: usize) -> Vec<u8> {
+        let mut c = Aes256Ctr128BE::new(&(*key).into(), &iv.into());
+        let mut out = vec![0u8; blocks * 16];
+        c.try_apply_keystream(&mut out).unwrap();
+        out
+    }
+
+    /// Reference: AES-encrypt `iv`, `iv + 1`, ... with an independent big-endian increment.
+    fn reference(key: &[u8; 32], iv: [u8; 16], blocks: usize) -> Vec<u8> {
+        let aes = aes::Aes256::new(&(*key).into());
+        let mut ctr = u128::from_be_bytes(iv);
+        let mut out = Vec::new();
+        for _ in 0..blocks {
+            let mut b = ctr.to_be_bytes().into();
+            aes.encrypt_block(&mut b);
+            out.extend_from_slice(&b);
+            ctr = ctr.wrapping_add(1);
+        }
+        out
+    }
+
+    #[test]
+    fn carry_propagates_across_whole_counter() {
+        let key = [0x42u8; 32];
+        let hex16 = |s: &str| -> [u8; 16] { hex::decode(s).unwrap().try_into().unwrap() };
+        for iv in [
+            // The examples from the spec's table:
+            "000000000000000000000000000000ff",
+            "000000000000000000000000ffffffff",
+            // Carry into the upper half, past 64 bits, and a full wrap-around:
+            "0000000000000000ffffffffffffffff",
+            "00ffffffffffffffffffffffffffffff",
+            "ffffffffffffffffffffffffffffffff",
+            "00000000000000000000000000000000",
+        ] {
+            let iv = hex16(iv);
+            assert_eq!(keystream(&key, iv, 3), reference(&key, iv, 3), "{iv:02x?}");
+        }
+    }
+
+    #[test]
+    fn first_block_uses_unincremented_nonce() {
+        let key = [1u8; 32];
+        let iv = [9u8; 16];
+        assert_eq!(keystream(&key, iv, 1), reference(&key, iv, 1));
+    }
+
+    #[test]
+    fn local_roundtrip_spanning_many_blocks() {
+        let sk = SymmetricKey::<V5>::from(&[3u8; 32]).unwrap();
+        let msg = "x".repeat(16 * 1000 + 5);
+        let t = LocalToken::encrypt(&sk, &msg, None, None).unwrap();
+        let u = UntrustedToken::<Local, V5>::try_from(t.as_str()).unwrap();
+        let d = LocalToken::decrypt(&sk, &u, None, None).unwrap();
+        assert_eq!(d.payload(), msg);
+    }
 }
 
 #[cfg(test)]

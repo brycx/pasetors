@@ -158,10 +158,11 @@ impl PublicToken {
     /// The `secret_key` **must** be in big-endian.
     pub fn sign(
         secret_key: &AsymmetricSecretKey<V3>,
-        message: &[u8],
+        message: &str,
         footer: Option<&[u8]>,
         implicit_assert: Option<&[u8]>,
     ) -> Result<String, Error> {
+        let message = message.as_bytes();
         if message.is_empty() {
             return Err(Error::EmptyPayload);
         }
@@ -305,7 +306,7 @@ mod test_regression {
         let sk = AsymmetricSecretKey::<V3>::from(&TEST_SK_BYTES).unwrap();
         for i in 0..64 {
             let message = format!("{}{}", "normalize s on sign", i);
-            let token = PublicToken::sign(&sk, message.as_bytes(), None, None).unwrap();
+            let token = PublicToken::sign(&sk, &message, None, None).unwrap();
             let ut = UntrustedToken::<Public, V3>::try_from(&token).unwrap();
             let sm = ut.untrusted_message();
             let m = ut.untrusted_payload();
@@ -353,7 +354,7 @@ mod test_vectors {
         let message = "this is a signed message";
 
         let token = UntrustedToken::<Public, V3>::try_from(
-            &PublicToken::sign(&sk, message.as_bytes(), Some(b"footer"), Some(b"impl")).unwrap(),
+            &PublicToken::sign(&sk, message, Some(b"footer"), Some(b"impl")).unwrap(),
         )
         .unwrap();
         assert!(PublicToken::verify(&pk, &token, Some(b"footer"), Some(b"impl")).is_ok());
@@ -392,8 +393,7 @@ mod test_vectors {
 
         let message = test.payload.as_ref().unwrap().as_str().unwrap();
 
-        let actual =
-            PublicToken::sign(&sk, message.as_bytes(), footer, Some(implicit_assert)).unwrap();
+        let actual = PublicToken::sign(&sk, message, footer, Some(implicit_assert)).unwrap();
         let ut = UntrustedToken::<Public, V3>::try_from(&actual).unwrap();
         let trusted = PublicToken::verify(&pk, &ut, footer, Some(implicit_assert)).unwrap();
         assert_eq!(trusted.payload(), message);

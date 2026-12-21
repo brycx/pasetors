@@ -114,10 +114,11 @@ impl PublicToken {
     /// Create a public token.
     pub fn sign(
         secret_key: &AsymmetricSecretKey<V4>,
-        message: &[u8],
+        message: &str,
         footer: Option<&[u8]>,
         implicit_assert: Option<&[u8]>,
     ) -> Result<String, Error> {
+        let message = message.as_bytes();
         if message.is_empty() {
             return Err(Error::EmptyPayload);
         }
@@ -221,10 +222,11 @@ impl LocalToken {
     pub(crate) fn encrypt_with_nonce(
         secret_key: &SymmetricKey<V4>,
         nonce: &[u8],
-        message: &[u8],
+        message: &str,
         footer: Option<&[u8]>,
         implicit_assert: Option<&[u8]>,
     ) -> Result<String, Error> {
+        let message = message.as_bytes();
         debug_assert_eq!(nonce.len(), V4::LOCAL_NONCE);
         let f = footer.unwrap_or(&[]);
         let i = implicit_assert.unwrap_or(&[]);
@@ -265,7 +267,7 @@ impl LocalToken {
     /// Create a local token.
     pub fn encrypt(
         secret_key: &SymmetricKey<V4>,
-        message: &[u8],
+        message: &str,
         footer: Option<&[u8]>,
         implicit_assert: Option<&[u8]>,
     ) -> Result<String, Error> {

@@ -41,7 +41,7 @@ fn fuzztest_v2(data: &[u8], csprng: &mut ChaCha20Rng) {
     }
 
     let public_token = UntrustedToken::<Public, V2>::try_from(
-        &version2::PublicToken::sign(&sk, message.as_bytes(), None).unwrap(),
+        &version2::PublicToken::sign(&sk, &message, None).unwrap(),
     )
     .unwrap();
     match version2::PublicToken::verify(&pk, &public_token, None) {
@@ -60,7 +60,7 @@ fn fuzztest_v2(data: &[u8], csprng: &mut ChaCha20Rng) {
     }
 
     let local_token = UntrustedToken::<Local, V2>::try_from(
-        &version2::LocalToken::encrypt(&sk_local, message.as_bytes(), None).unwrap(),
+        &version2::LocalToken::encrypt(&sk_local, &message, None).unwrap(),
     )
     .unwrap();
     match version2::LocalToken::decrypt(&sk_local, &local_token, None) {
@@ -87,7 +87,7 @@ fn fuzztest_v3(data: &[u8]) {
     }
 
     let public_token = UntrustedToken::<Public, V3>::try_from(
-        &version3::PublicToken::sign(&kp.secret, message.as_bytes(), None, None).unwrap(),
+        &version3::PublicToken::sign(&kp.secret, &message, None, None).unwrap(),
     )
     .unwrap();
     match version3::PublicToken::verify(&kp.public, &public_token, None, None) {
@@ -122,7 +122,7 @@ macro_rules! fuzz_local_public {
 
             for (footer, implicit) in [(None, None), (Some(data), Some(data))] {
                 let token =
-                    $module::PublicToken::sign(sk, message.as_bytes(), footer, implicit).unwrap();
+                    $module::PublicToken::sign(sk, &message, footer, implicit).unwrap();
                 let untrusted = UntrustedToken::<Public, $version>::try_from(&token).unwrap();
                 match $module::PublicToken::verify(pk, &untrusted, footer, implicit) {
                     Ok(trusted) => {
@@ -156,7 +156,7 @@ macro_rules! fuzz_local_public {
 
             for (footer, implicit) in [(None, None), (Some(data), Some(data))] {
                 let token =
-                    $module::LocalToken::encrypt(sk_local, message.as_bytes(), footer, implicit)
+                    $module::LocalToken::encrypt(sk_local, &message, footer, implicit)
                         .unwrap();
                 let untrusted = UntrustedToken::<Local, $version>::try_from(&token).unwrap();
                 match $module::LocalToken::decrypt(sk_local, &untrusted, footer, implicit) {

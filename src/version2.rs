@@ -111,9 +111,10 @@ impl PublicToken {
     /// Create a public token.
     pub fn sign(
         secret_key: &AsymmetricSecretKey<V2>,
-        message: &[u8],
+        message: &str,
         footer: Option<&[u8]>,
     ) -> Result<String, Error> {
+        let message = message.as_bytes();
         if message.is_empty() {
             return Err(Error::EmptyPayload);
         }
@@ -178,9 +179,10 @@ impl LocalToken {
     pub(crate) fn encrypt_with_derived_nonce(
         secret_key: &SymmetricKey<V2>,
         nonce_key_bytes: &[u8],
-        message: &[u8],
+        message: &str,
         footer: Option<&[u8]>,
     ) -> Result<String, Error> {
+        let message = message.as_bytes();
         debug_assert!(nonce_key_bytes.len() == XCHACHA_NONCESIZE);
 
         // Safe unwrap()s due to lengths.
@@ -222,7 +224,7 @@ impl LocalToken {
     /// Create a local token.
     pub fn encrypt(
         secret_key: &SymmetricKey<V2>,
-        message: &[u8],
+        message: &str,
         footer: Option<&[u8]>,
     ) -> Result<String, Error> {
         if message.is_empty() {
@@ -311,9 +313,7 @@ mod test_vectors {
 
         let message = test.payload.as_ref().unwrap().as_str().unwrap();
 
-        let actual =
-            LocalToken::encrypt_with_derived_nonce(&sk, &nonce, message.as_bytes(), footer)
-                .unwrap();
+        let actual = LocalToken::encrypt_with_derived_nonce(&sk, &nonce, message, footer).unwrap();
         assert_eq!(actual, test.token, "Failed {:?}", test.name);
 
         let ut = UntrustedToken::<Local, V2>::try_from(&test.token).unwrap();
@@ -365,7 +365,7 @@ mod test_vectors {
 
         let message = test.payload.as_ref().unwrap().as_str().unwrap();
 
-        let actual = PublicToken::sign(&sk, message.as_bytes(), footer).unwrap();
+        let actual = PublicToken::sign(&sk, message, footer).unwrap();
         assert_eq!(actual, test.token, "Failed {:?}", test.name);
         let ut = UntrustedToken::<Public, V2>::try_from(&test.token).unwrap();
 
@@ -431,7 +431,7 @@ mod test_tokens {
     fn test_gen_keypair() {
         let kp = AsymmetricKeyPair::<V2>::generate().unwrap();
 
-        let token = PublicToken::sign(&kp.secret, MESSAGE.as_bytes(), None).unwrap();
+        let token = PublicToken::sign(&kp.secret, MESSAGE, None).unwrap();
 
         let ut = UntrustedToken::<Public, V2>::try_from(&token).unwrap();
         assert!(PublicToken::verify(&kp.public, &ut, None).is_ok());
@@ -441,7 +441,7 @@ mod test_tokens {
     fn test_untrusted_token_usage() {
         // Local
         let sk = SymmetricKey::<V2>::generate().unwrap();
-        let token = LocalToken::encrypt(&sk, MESSAGE.as_bytes(), Some(FOOTER.as_bytes())).unwrap();
+        let token = LocalToken::encrypt(&sk, MESSAGE, Some(FOOTER.as_bytes())).unwrap();
 
         let untrusted_token = UntrustedToken::<Local, V2>::try_from(token.as_str()).unwrap();
         let _ = LocalToken::decrypt(
@@ -453,8 +453,7 @@ mod test_tokens {
 
         // Public
         let kp = AsymmetricKeyPair::<V2>::generate().unwrap();
-        let token =
-            PublicToken::sign(&kp.secret, MESSAGE.as_bytes(), Some(FOOTER.as_bytes())).unwrap();
+        let token = PublicToken::sign(&kp.secret, MESSAGE, Some(FOOTER.as_bytes())).unwrap();
 
         let untrusted_token = UntrustedToken::<Public, V2>::try_from(token.as_str()).unwrap();
         assert!(PublicToken::verify(&kp.public, &untrusted_token, Some(FOOTER.as_bytes())).is_ok());
@@ -465,7 +464,7 @@ mod test_tokens {
         let sk = SymmetricKey::<V2>::generate().unwrap();
         let message = "token payload";
 
-        let token = LocalToken::encrypt(&sk, message.as_bytes(), None).unwrap();
+        let token = LocalToken::encrypt(&sk, message, None).unwrap();
         let ut = UntrustedToken::<Local, V2>::try_from(&token).unwrap();
         let trusted_token = LocalToken::decrypt(&sk, &ut, None).unwrap();
 
@@ -477,7 +476,7 @@ mod test_tokens {
         let test_sk = AsymmetricSecretKey::<V2>::from(&TEST_SK_BYTES).unwrap();
         let test_pk = AsymmetricPublicKey::<V2>::from(&TEST_PK_BYTES).unwrap();
 
-        let token = PublicToken::sign(&test_sk, MESSAGE.as_bytes(), None).unwrap();
+        let token = PublicToken::sign(&test_sk, MESSAGE, None).unwrap();
         let ut = UntrustedToken::<Public, V2>::try_from(&token).unwrap();
 
         assert!(PublicToken::verify(&test_pk, &ut, None).is_ok());
@@ -489,7 +488,7 @@ mod test_tokens {
         let test_sk = AsymmetricSecretKey::<V2>::from(&TEST_SK_BYTES).unwrap();
         let test_pk = AsymmetricPublicKey::<V2>::from(&TEST_PK_BYTES).unwrap();
         let message =
-            b"{\"data\":\"this is a signed message\",\"exp\":\"2019-01-01T00:00:00+00:00\"}";
+            "{\"data\":\"this is a signed message\",\"exp\":\"2019-01-01T00:00:00+00:00\"}";
 
         // We create a token with Some(footer) and with None
         let actual_some = UntrustedToken::<Public, V2>::try_from(
@@ -536,11 +535,11 @@ mod test_tokens {
         let test_sk = AsymmetricSecretKey::<V2>::from(&TEST_SK_BYTES).unwrap();
 
         assert_eq!(
-            PublicToken::sign(&test_sk, b"", None).unwrap_err(),
+            PublicToken::sign(&test_sk, "", None).unwrap_err(),
             Error::EmptyPayload
         );
         assert_eq!(
-            LocalToken::encrypt(&test_local_sk, b"", None).unwrap_err(),
+            LocalToken::encrypt(&test_local_sk, "", None).unwrap_err(),
             Error::EmptyPayload
         );
     }

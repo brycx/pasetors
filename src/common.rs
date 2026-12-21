@@ -165,7 +165,7 @@ pub(crate) mod tests {
                 let actual = LocalToken::encrypt_with_nonce(
                     &sk,
                     &nonce,
-                    message.as_bytes(),
+                    message,
                     footer,
                     Some(implicit_assert),
                 )
@@ -218,8 +218,7 @@ pub(crate) mod tests {
 
                 let message = test.payload.as_ref().unwrap().as_str().unwrap();
                 let actual =
-                    PublicToken::sign(&sk, message.as_bytes(), footer, Some(implicit_assert))
-                        .unwrap();
+                    PublicToken::sign(&sk, message, footer, Some(implicit_assert)).unwrap();
                 assert_eq!(actual, test.token, "Failed {:?}", test.name);
 
                 let ut = UntrustedToken::<Public, $version>::try_from(&test.token).unwrap();
@@ -266,7 +265,7 @@ pub(crate) mod tests {
             fn test_gen_keypair() {
                 let kp = AsymmetricKeyPair::<$version>::generate().unwrap();
 
-                let token = PublicToken::sign(&kp.secret, MESSAGE.as_bytes(), None, None).unwrap();
+                let token = PublicToken::sign(&kp.secret, MESSAGE, None, None).unwrap();
 
                 let ut = UntrustedToken::<Public, $version>::try_from(&token).unwrap();
                 assert!(PublicToken::verify(&kp.public, &ut, None, None).is_ok());
@@ -275,13 +274,8 @@ pub(crate) mod tests {
             #[test]
             fn test_untrusted_token_usage_public() {
                 let kp = AsymmetricKeyPair::<$version>::generate().unwrap();
-                let token = PublicToken::sign(
-                    &kp.secret,
-                    MESSAGE.as_bytes(),
-                    Some(FOOTER.as_bytes()),
-                    None,
-                )
-                .unwrap();
+                let token =
+                    PublicToken::sign(&kp.secret, MESSAGE, Some(FOOTER.as_bytes()), None).unwrap();
 
                 let untrusted_token =
                     UntrustedToken::<Public, $version>::try_from(token.as_str()).unwrap();
@@ -307,7 +301,7 @@ pub(crate) mod tests {
 
             #[test]
             fn test_roundtrip_public() {
-                let token = PublicToken::sign(&test_sk(), MESSAGE.as_bytes(), None, None).unwrap();
+                let token = PublicToken::sign(&test_sk(), MESSAGE, None, None).unwrap();
                 let ut = UntrustedToken::<Public, $version>::try_from(&token).unwrap();
 
                 assert!(PublicToken::verify(&test_pk(), &ut, None, None).is_ok());
@@ -324,7 +318,7 @@ pub(crate) mod tests {
 
                 if $deterministic {
                     let actual =
-                        PublicToken::sign(&test_sk(), MESSAGE.as_bytes(), Some(FOOTER.as_bytes()), None)
+                        PublicToken::sign(&test_sk(), MESSAGE, Some(FOOTER.as_bytes()), None)
                             .unwrap();
                     assert_eq!(actual, token);
                 }
@@ -335,7 +329,7 @@ pub(crate) mod tests {
                 let test_sk = test_sk();
                 let test_pk = test_pk();
                 let message =
-                    b"{\"data\":\"this is a signed message\",\"exp\":\"2019-01-01T00:00:00+00:00\"}";
+                    "{\"data\":\"this is a signed message\",\"exp\":\"2019-01-01T00:00:00+00:00\"}";
 
                 // We create a token with Some(footer) and with None
                 let actual_some = UntrustedToken::<Public, $version>::try_from(
@@ -370,7 +364,7 @@ pub(crate) mod tests {
                 let test_sk = test_sk();
                 let test_pk = test_pk();
                 let message =
-                    b"{\"data\":\"this is a signed message\",\"exp\":\"2019-01-01T00:00:00+00:00\"}";
+                    "{\"data\":\"this is a signed message\",\"exp\":\"2019-01-01T00:00:00+00:00\"}";
                 let implicit = b"";
 
                 let actual_some = UntrustedToken::<Public, $version>::try_from(
@@ -393,7 +387,7 @@ pub(crate) mod tests {
             // NOTE: See https://github.com/paseto-standard/paseto-spec/issues/17
             fn empty_payload_public() {
                 assert_eq!(
-                    PublicToken::sign(&test_sk(), b"", None, None).unwrap_err(),
+                    PublicToken::sign(&test_sk(), "", None, None).unwrap_err(),
                     Error::EmptyPayload
                 );
             }
@@ -523,8 +517,7 @@ pub(crate) mod tests {
             fn test_untrusted_token_usage_local() {
                 let sk = SymmetricKey::<$version>::generate().unwrap();
                 let token =
-                    LocalToken::encrypt(&sk, MESSAGE.as_bytes(), Some(FOOTER.as_bytes()), None)
-                        .unwrap();
+                    LocalToken::encrypt(&sk, MESSAGE, Some(FOOTER.as_bytes()), None).unwrap();
 
                 let untrusted_token =
                     UntrustedToken::<Local, $version>::try_from(token.as_str()).unwrap();
@@ -542,7 +535,7 @@ pub(crate) mod tests {
                 let sk = SymmetricKey::<$version>::generate().unwrap();
                 let message = "token payload";
 
-                let token = LocalToken::encrypt(&sk, message.as_bytes(), None, None).unwrap();
+                let token = LocalToken::encrypt(&sk, message, None, None).unwrap();
                 let ut = UntrustedToken::<Local, $version>::try_from(&token).unwrap();
                 let trusted_token = LocalToken::decrypt(&sk, &ut, None, None).unwrap();
 
@@ -551,8 +544,7 @@ pub(crate) mod tests {
 
             #[test]
             fn test_valid_local_token() {
-                let ut =
-                    UntrustedToken::<Local, $version>::try_from(&valid_local_token()).unwrap();
+                let ut = UntrustedToken::<Local, $version>::try_from(&valid_local_token()).unwrap();
                 let trusted =
                     LocalToken::decrypt(&test_local_sk(), &ut, Some(FOOTER.as_bytes()), None)
                         .unwrap();
@@ -564,7 +556,7 @@ pub(crate) mod tests {
             fn footer_logic_local() {
                 let test_local_sk = test_local_sk();
                 let message =
-                    b"{\"data\":\"this is a signed message\",\"exp\":\"2019-01-01T00:00:00+00:00\"}";
+                    "{\"data\":\"this is a signed message\",\"exp\":\"2019-01-01T00:00:00+00:00\"}";
 
                 let actual_some = UntrustedToken::<Local, $version>::try_from(
                     &LocalToken::encrypt(&test_local_sk, message, Some(FOOTER.as_bytes()), None)
@@ -602,7 +594,7 @@ pub(crate) mod tests {
             fn implicit_none_some_empty_is_same_local() {
                 let test_local_sk = test_local_sk();
                 let message =
-                    b"{\"data\":\"this is a signed message\",\"exp\":\"2019-01-01T00:00:00+00:00\"}";
+                    "{\"data\":\"this is a signed message\",\"exp\":\"2019-01-01T00:00:00+00:00\"}";
                 let implicit = b"";
 
                 let actual_some = UntrustedToken::<Local, $version>::try_from(
@@ -625,7 +617,7 @@ pub(crate) mod tests {
             // NOTE: See https://github.com/paseto-standard/paseto-spec/issues/17
             fn empty_payload_local() {
                 assert_eq!(
-                    LocalToken::encrypt(&test_local_sk(), b"", None, None).unwrap_err(),
+                    LocalToken::encrypt(&test_local_sk(), "", None, None).unwrap_err(),
                     Error::EmptyPayload
                 );
             }
@@ -635,8 +627,7 @@ pub(crate) mod tests {
                 assert_eq!(
                     LocalToken::decrypt(
                         &test_local_sk(),
-                        &UntrustedToken::<Local, $version>::try_from(&valid_local_token())
-                            .unwrap(),
+                        &UntrustedToken::<Local, $version>::try_from(&valid_local_token()).unwrap(),
                         Some(FOOTER.replace("kid", "mid").as_bytes()),
                         None
                     )
@@ -648,11 +639,9 @@ pub(crate) mod tests {
             #[test]
             fn err_on_wrong_implicit_assert_local() {
                 let test_local_sk = test_local_sk();
-                let ut =
-                    UntrustedToken::<Local, $version>::try_from(&valid_local_token()).unwrap();
+                let ut = UntrustedToken::<Local, $version>::try_from(&valid_local_token()).unwrap();
                 assert!(
-                    LocalToken::decrypt(&test_local_sk, &ut, Some(FOOTER.as_bytes()), None)
-                        .is_ok()
+                    LocalToken::decrypt(&test_local_sk, &ut, Some(FOOTER.as_bytes()), None).is_ok()
                 );
                 assert_eq!(
                     LocalToken::decrypt(
@@ -671,8 +660,7 @@ pub(crate) mod tests {
                 assert_eq!(
                     LocalToken::decrypt(
                         &test_local_sk(),
-                        &UntrustedToken::<Local, $version>::try_from(&valid_local_token())
-                            .unwrap(),
+                        &UntrustedToken::<Local, $version>::try_from(&valid_local_token()).unwrap(),
                         Some(b""),
                         None
                     )
@@ -750,13 +738,13 @@ pub(crate) mod tests {
 
             #[test]
             fn err_on_invalid_shared_secret_key() {
-                let bad_local_sk = SymmetricKey::<$version>::from(&[0u8; $version::LOCAL_KEY]).unwrap();
+                let bad_local_sk =
+                    SymmetricKey::<$version>::from(&[0u8; $version::LOCAL_KEY]).unwrap();
 
                 assert_eq!(
                     LocalToken::decrypt(
                         &bad_local_sk,
-                        &UntrustedToken::<Local, $version>::try_from(&valid_local_token())
-                            .unwrap(),
+                        &UntrustedToken::<Local, $version>::try_from(&valid_local_token()).unwrap(),
                         Some(FOOTER.as_bytes()),
                         None
                     )
@@ -881,11 +869,11 @@ pub(crate) mod tests {
     /// - `fn test_pk() -> AsymmetricPublicKey<V>`
     macro_rules! test_spec_conformance {
         ($version:ident) => {
-            fn spec_local_token(payload: &[u8], footer: Option<&[u8]>) -> String {
+            fn spec_local_token(payload: &str, footer: Option<&[u8]>) -> String {
                 LocalToken::encrypt(&test_local_sk(), payload, footer, None).unwrap()
             }
 
-            fn spec_public_token(payload: &[u8], footer: Option<&[u8]>) -> String {
+            fn spec_public_token(payload: &str, footer: Option<&[u8]>) -> String {
                 PublicToken::sign(&test_sk(), payload, footer, None).unwrap()
             }
 
@@ -899,7 +887,7 @@ pub(crate) mod tests {
                 PublicToken::verify(&test_pk(), &ut, footer, None)
             }
 
-            const SPEC_PAYLOAD: &[u8] = b"{\"data\":\"spec\"}";
+            const SPEC_PAYLOAD: &str = "{\"data\":\"spec\"}";
 
             // "If a footer component is present, it MUST NOT be empty."
             // src: https://github.com/paseto-standard/paseto-spec/blob/master/docs/01-Protocol-Versions/Version5.md#token-parsing-and-footer-handling
@@ -962,7 +950,7 @@ pub(crate) mod tests {
             #[test]
             #[cfg(feature = "std")]
             fn spec_reject_duplicate_payload_keys() {
-                let payload = br#"{"sub":"a","sub":"b"}"#;
+                let payload = r#"{"sub":"a","sub":"b"}"#;
 
                 let local = spec_decrypt(&spec_local_token(payload, None), None).unwrap();
                 assert!(
@@ -1007,16 +995,13 @@ pub(crate) mod tests {
                     for datetime in ["2039-01-01t00:00:00Z", "2039-01-01T00:00:00z"] {
                         let payload = format!(r#"{{"{claim}":"{datetime}"}}"#);
 
-                        let local = spec_decrypt(&spec_local_token(payload.as_bytes(), None), None)
-                            .unwrap();
+                        let local = spec_decrypt(&spec_local_token(&payload, None), None).unwrap();
                         assert!(
                             crate::claims::Claims::from_string(local.payload()).is_err(),
                             "local token accepted {claim} = {datetime}"
                         );
 
-                        let public =
-                            spec_verify(&spec_public_token(payload.as_bytes(), None), None)
-                                .unwrap();
+                        let public = spec_verify(&spec_public_token(&payload, None), None).unwrap();
                         assert!(
                             crate::claims::Claims::from_string(public.payload()).is_err(),
                             "public token accepted {claim} = {datetime}"
@@ -1027,8 +1012,7 @@ pub(crate) mod tests {
                 // These are valid
                 for datetime in ["2039-01-01T00:00:00Z", "2039-01-01T00:00:00.123Z"] {
                     let payload = format!(r#"{{"exp":"{datetime}"}}"#);
-                    let local =
-                        spec_decrypt(&spec_local_token(payload.as_bytes(), None), None).unwrap();
+                    let local = spec_decrypt(&spec_local_token(&payload, None), None).unwrap();
                     assert!(crate::claims::Claims::from_string(local.payload()).is_ok());
                 }
             }

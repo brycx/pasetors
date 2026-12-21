@@ -8,6 +8,7 @@ __Date:__ TBD.
 - (BREAKING) `Claims` and `Footer` parsing now rejects JSON objects with duplicate key names, at any depth.
 - (BREAKING) `exp`, `nbf`, `iat` claims must use an uppercase `T` separator and uppercase `Z`.
 - (BREAKING) `UntrustedToken` impl of `Deserialize` is now manually implemented and validates the message length with potential `Err`, avoiding possible panic later in `decrypt()`/`verify()`.
+- (BREAKING) `message` parameter of `sign()` and `encrypt()` in all versions is now `&str` instead of `&[u8]` ([#99](https://github.com/brycx/pasetors/issues/99)).
 - Add support for PASETO v5/v6 post-quantumn verions.
 - Make internal `Footer` and `Claim` use order-presering insertions/returns.
 - An explicitly empty expected footer (`Some(b"")`) now matches a token without a footer, instead of being rejected.
