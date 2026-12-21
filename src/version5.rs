@@ -12,12 +12,13 @@ use core::marker::PhantomData;
 use crate::common::{encode_b64, validate_footer_untrusted_token};
 use aes::cipher::{KeyIvInit, StreamCipher};
 
+use alloc::string::String;
+use alloc::vec::Vec;
+use orion::KP;
+use orion::hazardous::dsa::mldsa87;
 use orion::hazardous::kdf::hkdf::{Hkdf, SHA384};
 use orion::hazardous::mac::hmac::sha384::{HmacSha384, SecretKey as MacKey, Tag};
 use zeroize::Zeroizing;
-
-use orion::KP;
-use orion::hazardous::dsa::mldsa87;
 
 type Aes256Ctr128BE = ctr::Ctr128BE<aes::Aes256>;
 

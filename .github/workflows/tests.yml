@@ -46,7 +46,7 @@ jobs:
         run: cargo test --release --all-features
 
       - name: Test no_std
-        run: cargo build --no-default-features --features v2,v3,v4
+        run: cargo build --no-default-features --features v2,v3,v4,v5,v6
 
       - name: Test only v2-full
         run: cargo test --no-default-features --tests --features v2,std,paserk
@@ -57,6 +57,12 @@ jobs:
       - name: Test only v4-full
         run: cargo test --no-default-features --tests --features v4,std,paserk
 
+      - name: Test only v5-full
+        run: cargo test --no-default-features --tests --features v5,std,paserk
+
+      - name: Test only v6-full
+        run: cargo test --no-default-features --tests --features v6,std,paserk
+
       - name: Test only v2-full + serde
         run: cargo test --no-default-features --tests --features v2,std,paserk,serde
 
@@ -65,6 +71,12 @@ jobs:
 
       - name: Test only v4-full + serde
         run: cargo test --no-default-features --tests --features v4,std,paserk,serde
+      
+      - name: Test only v5-full + serde
+        run: cargo test --no-default-features --tests --features v5,std,paserk,serde
+
+      - name: Test only v6-full + serde
+        run: cargo test --no-default-features --tests --features v6,std,paserk,serde
 
   # https://rustwasm.github.io/docs/book/reference/add-wasm-support-to-crate.html#maintaining-ongoing-support-for-webassembly
   web_assembly:
@@ -86,7 +98,7 @@ jobs:
         run: rustup toolchain install stable && rustup target add "${TARGET_ARCH}"
         shell: bash
 
-      - run: cargo check --no-default-features --features v2,v3,v4 --target ${WASM_TARGET}
+      - run: cargo check --no-default-features --features v2,v3,v4,v5,v6 --target ${WASM_TARGET}
         # Remediation for potential template-injection: https://docs.zizmor.sh/audits/#template-injection
         env:
           WASM_TARGET: ${{ matrix.arch }}
