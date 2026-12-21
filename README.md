@@ -26,7 +26,7 @@ This library includes:
 This library has **not undergone any third-party security audit**. Usage is at **own risk**.
 
 ### Minimum Supported Rust Version
-Rust 1.88.0 or later is supported however, the majority of testing happens with latest stable Rust.
+Rust 1.89.0 or later is supported however, the majority of testing happens with latest stable Rust.
 
 MSRV may be changed at any point and will not be considered a SemVer breaking change.
 
