@@ -198,6 +198,15 @@
     overflowing_literals
 )]
 #![cfg_attr(docsrs, feature(doc_cfg))]
+// NOTE: we allow these during testing
+#![cfg_attr(
+    test,
+    allow(
+        clippy::panic,
+        clippy::indexing_slicing,
+        clippy::arithmetic_side_effects,
+    )
+)]
 
 #[macro_use]
 extern crate alloc;
