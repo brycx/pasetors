@@ -48,10 +48,11 @@ impl Version for V2 {
             return Err(Error::Key);
         }
 
-        let seed = Seed::from_slice(&key_bytes[..32]).map_err(|_| Error::Key)?;
+        let (seed, public_key) = key_bytes.split_at_checked(32).ok_or(Error::Key)?;
+        let seed = Seed::from_slice(seed).map_err(|_| Error::Key)?;
         let kp = KeyPair::try_from_seed(seed).map_err(|_| Error::Key)?;
 
-        if !bool::from(kp.pk.as_slice().ct_eq(&key_bytes[32..])) {
+        if !bool::from(kp.pk.as_slice().ct_eq(public_key)) {
             return Err(Error::Key);
         }
 
@@ -71,7 +72,7 @@ impl TryFrom<&AsymmetricSecretKey<V2>> for AsymmetricPublicKey<V2> {
     type Error = Error;
 
     fn try_from(value: &AsymmetricSecretKey<V2>) -> Result<Self, Self::Error> {
-        AsymmetricPublicKey::<V2>::from(&value.as_bytes()[32..])
+        AsymmetricPublicKey::<V2>::from(value.as_bytes().get(32..).ok_or(Error::Key)?)
     }
 }
 
@@ -150,7 +151,7 @@ impl PublicToken {
         let f = token.untrusted_footer();
         let sm = token.untrusted_message();
         let m = token.untrusted_payload();
-        let s = sm[m.len()..m.len() + V2::PUBLIC_SIG].as_ref();
+        let s = sm.get(m.len()..).ok_or(Error::TokenFormat)?;
 
         let m2 = pae::pae(&[Self::HEADER.as_bytes(), m, f])?;
         let pk: PublicKey = PublicKey::from_slice(public_key.as_bytes()).map_err(|_| Error::Key)?;
@@ -185,33 +186,37 @@ impl LocalToken {
         let message = message.as_bytes();
         debug_assert!(nonce_key_bytes.len() == XCHACHA_NONCESIZE);
 
-        // Safe unwrap()s due to lengths.
-        let nonce_key = blake2b::SecretKey::try_from(nonce_key_bytes).unwrap();
-        let mut blake2b = blake2b::Blake2b::new(&nonce_key, XCHACHA_NONCESIZE).unwrap();
-        blake2b.update(message.as_ref()).unwrap();
-        let nonce = Nonce::try_from(blake2b.finalize().unwrap().unprotected_as_ref()).unwrap();
+        let nonce_key =
+            blake2b::SecretKey::try_from(nonce_key_bytes).map_err(|_| Error::Encryption)?;
+        let mut blake2b =
+            blake2b::Blake2b::new(&nonce_key, XCHACHA_NONCESIZE).map_err(|_| Error::Encryption)?;
+        blake2b
+            .update(message.as_ref())
+            .map_err(|_| Error::Encryption)?;
+        let digest = blake2b.finalize().map_err(|_| Error::Encryption)?;
+        let nonce = Nonce::try_from(digest.unprotected_as_ref()).map_err(|_| Error::Encryption)?;
 
         let f = footer.unwrap_or(&[]);
 
         let pre_auth = pae::pae(&[Self::HEADER.as_bytes(), nonce.as_ref(), f])?;
-        let mut out = vec![0u8; message.len() + POLY1305_OUTSIZE + nonce.len()];
+        let out_len = message
+            .len()
+            .checked_add(POLY1305_OUTSIZE)
+            .and_then(|len| len.checked_add(nonce.len()))
+            .ok_or(Error::Encryption)?;
+        let mut out = vec![0u8; out_len];
+        let (nonce_out, ciphertext_out) = out.split_at_mut(nonce.len());
         let sk = match SecretKey::try_from(secret_key.as_bytes()) {
             Ok(val) => val,
             Err(orion::errors::UnknownCryptoError) => return Err(Error::Key),
         };
 
-        match XChaCha20Poly1305::seal(
-            &sk,
-            &nonce,
-            message,
-            Some(&pre_auth),
-            &mut out[nonce.len()..],
-        ) {
+        match XChaCha20Poly1305::seal(&sk, &nonce, message, Some(&pre_auth), ciphertext_out) {
             Ok(()) => (),
             Err(orion::errors::UnknownCryptoError) => return Err(Error::Encryption),
         }
 
-        out[..nonce.len()].copy_from_slice(nonce.as_ref());
+        nonce_out.copy_from_slice(nonce.as_ref());
         let token_no_footer = format!("{}{}", Self::HEADER, encode_b64(out)?);
 
         if f.is_empty() {
@@ -250,11 +255,16 @@ impl LocalToken {
 
         let f = token.untrusted_footer();
         let nc = token.untrusted_message();
-        let n = nc[..XCHACHA_NONCESIZE].as_ref();
-        let c = nc[n.len()..].as_ref();
+        let (n, c) = nc
+            .split_at_checked(XCHACHA_NONCESIZE)
+            .ok_or(Error::TokenFormat)?;
 
         let pre_auth = pae::pae(&[Self::HEADER.as_bytes(), n, f])?;
-        let mut out = vec![0u8; c.len() - POLY1305_OUTSIZE];
+        let out_len = c
+            .len()
+            .checked_sub(POLY1305_OUTSIZE)
+            .ok_or(Error::TokenFormat)?;
+        let mut out = vec![0u8; out_len];
 
         let sk = match SecretKey::try_from(secret_key.as_bytes()) {
             Ok(val) => val,
@@ -263,7 +273,7 @@ impl LocalToken {
 
         match XChaCha20Poly1305::open(
             &sk,
-            &Nonce::try_from(n).unwrap(),
+            &Nonce::try_from(n).map_err(|_| Error::TokenFormat)?,
             c,
             Some(pre_auth.as_ref()),
             &mut out,

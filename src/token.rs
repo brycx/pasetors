@@ -59,7 +59,8 @@ impl<V: Version> Purpose<V> for Public {
 
     fn parse_raw_payload(message: &[u8]) -> &[u8] {
         debug_assert!(message.len() > V::PUBLIC_SIG);
-        &message[..message.len() - V::PUBLIC_SIG]
+        let end = message.len().saturating_sub(V::PUBLIC_SIG);
+        message.get(..end).unwrap_or_default()
     }
 }
 
@@ -73,7 +74,7 @@ impl<V: Version> Purpose<V> for Local {
     }
 
     fn validate_token_message_len(message: &[u8]) -> Result<(), Error> {
-        if message.len() <= V::LOCAL_NONCE + V::LOCAL_TAG {
+        if message.len() <= V::LOCAL_NONCE.saturating_add(V::LOCAL_TAG) {
             // Empty payload encrypted. Disallowed by PASETO
             return Err(Error::TokenFormat);
         }
@@ -82,8 +83,9 @@ impl<V: Version> Purpose<V> for Local {
     }
 
     fn parse_raw_payload(message: &[u8]) -> &[u8] {
-        debug_assert!(message.len() > V::LOCAL_TAG + V::LOCAL_NONCE);
-        &message[V::LOCAL_NONCE..message.len() - V::LOCAL_TAG]
+        debug_assert!(message.len() > V::LOCAL_TAG.saturating_add(V::LOCAL_NONCE));
+        let end = message.len().saturating_sub(V::LOCAL_TAG);
+        message.get(V::LOCAL_NONCE..end).unwrap_or_default()
     }
 }
 
@@ -255,34 +257,40 @@ impl<T: Purpose<V>, V: Version> TryFrom<&str> for UntrustedToken<T, V> {
         T::validate_header(value)?;
 
         let parts_split = value.split('.').collect::<Vec<&str>>();
-        if parts_split.len() < 3 || parts_split.len() > 4 {
-            return Err(Error::TokenFormat);
-        }
-        if parts_split[2].is_empty() {
+        let (payload, footer) = match parts_split.as_slice() {
+            [_, _, payload] => (*payload, None),
+            [_, _, payload, footer] => (*payload, Some(*footer)),
+            _ => return Err(Error::TokenFormat),
+        };
+        if payload.is_empty() {
             // Empty payload entirely
             return Err(Error::TokenFormat);
         }
-        if parts_split.len() == 4 && parts_split[3].is_empty() {
+        if footer.is_some_and(str::is_empty) {
             // Footer cannot be empty if present
             return Err(Error::TokenFormat);
         }
 
-        let m_raw = common::decode_b64(parts_split[2])?;
+        let m_raw = common::decode_b64(payload)?;
         T::validate_token_message_len(&m_raw)?;
-        let is_footer_present = parts_split.len() == 4;
 
         Ok(Self {
             message: m_raw,
-            footer: {
-                if is_footer_present {
-                    common::decode_b64(parts_split[3])?
-                } else {
-                    Vec::<u8>::new()
-                }
+            footer: match footer {
+                Some(footer) => common::decode_b64(footer)?,
+                None => Vec::<u8>::new(),
             },
             phantom_t: PhantomData,
             phantom_v: PhantomData,
         })
+    }
+}
+
+impl<T: Purpose<V>, V: Version> core::str::FromStr for UntrustedToken<T, V> {
+    type Err = Error;
+
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
+        Self::try_from(value)
     }
 }
 

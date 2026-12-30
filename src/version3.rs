@@ -65,7 +65,7 @@ impl Version for V3 {
         if key_bytes.len() != Self::PUBLIC_KEY {
             return Err(Error::Key);
         }
-        if key_bytes[0] != 0x02 && key_bytes[0] != 0x03 {
+        if !matches!(key_bytes.first(), Some(0x02 | 0x03)) {
             return Err(Error::Key);
         }
 
@@ -109,7 +109,7 @@ impl TryFrom<&[u8]> for UncompressedPublicKey {
     fn try_from(value: &[u8]) -> Result<Self, Self::Error> {
         // PublicKey::from_sec1_bytes accepts both uncompressed and compressed points
         // but we need to make the distiction here.
-        if value.len() != 97 || value[0] != 4 {
+        if value.len() != 97 || value.first() != Some(&4) {
             return Err(Error::Key);
         }
 
@@ -125,7 +125,7 @@ impl TryFrom<&AsymmetricPublicKey<V3>> for UncompressedPublicKey {
     fn try_from(value: &AsymmetricPublicKey<V3>) -> Result<Self, Self::Error> {
         // PublicKey::from_sec1_bytes accepts both uncompressed and compressed points
         // but we need to make the distiction here.
-        if value.as_bytes()[0] != 2 && value.as_bytes()[0] != 3 {
+        if !matches!(value.as_bytes().first(), Some(2 | 3)) {
             return Err(Error::Key);
         }
 
@@ -210,7 +210,7 @@ impl PublicToken {
         let i = implicit_assert.unwrap_or(&[]);
         let sm = token.untrusted_message();
         let m = token.untrusted_payload();
-        let s = Signature::try_from(sm[m.len()..m.len() + V3::PUBLIC_SIG].as_ref())
+        let s = Signature::try_from(sm.get(m.len()..).ok_or(Error::TokenFormat)?)
             .map_err(|_| Error::TokenValidation)?;
 
         let m2 = pae::pae(&[public_key.as_bytes(), Self::HEADER.as_bytes(), m, f, i])?;

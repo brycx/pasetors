@@ -87,7 +87,8 @@ impl Claims {
         let iat = OffsetDateTime::now_utc();
         let nbf = iat;
         let mut exp = iat;
-        exp += Duration::try_from(*duration).map_err(|_| Error::InvalidClaim)?;
+        let duration = Duration::try_from(*duration).map_err(|_| Error::InvalidClaim)?;
+        exp = exp.checked_add(duration).ok_or(Error::InvalidClaim)?;
 
         self.issued_at(&Self::format_datetime(iat)?)?;
         self.not_before(&Self::format_datetime(nbf)?)?;

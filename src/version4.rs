@@ -51,10 +51,11 @@ impl Version for V4 {
             return Err(Error::Key);
         }
 
-        let seed = Seed::from_slice(&key_bytes[..32]).map_err(|_| Error::Key)?;
+        let (seed, public_key) = key_bytes.split_at_checked(32).ok_or(Error::Key)?;
+        let seed = Seed::from_slice(seed).map_err(|_| Error::Key)?;
         let kp = KeyPair::try_from_seed(seed).map_err(|_| Error::Key)?;
 
-        if !bool::from(kp.pk.as_slice().ct_eq(&key_bytes[32..])) {
+        if !bool::from(kp.pk.as_slice().ct_eq(public_key)) {
             return Err(Error::Key);
         }
 
@@ -74,7 +75,7 @@ impl TryFrom<&AsymmetricSecretKey<V4>> for AsymmetricPublicKey<V4> {
     type Error = Error;
 
     fn try_from(value: &AsymmetricSecretKey<V4>) -> Result<Self, Self::Error> {
-        AsymmetricPublicKey::<V4>::from(&value.as_bytes()[32..])
+        AsymmetricPublicKey::<V4>::from(value.as_bytes().get(32..).ok_or(Error::Key)?)
     }
 }
 
@@ -158,7 +159,7 @@ impl PublicToken {
         let i = implicit_assert.unwrap_or(&[]);
         let sm = token.untrusted_message();
         let m = token.untrusted_payload();
-        let s = sm[m.len()..m.len() + V4::PUBLIC_SIG].as_ref();
+        let s = sm.get(m.len()..).ok_or(Error::TokenFormat)?;
 
         let m2 = pae::pae(&[Self::HEADER.as_bytes(), m, f, i])?;
         let pk: PublicKey = PublicKey::from_slice(public_key.as_bytes()).map_err(|_| Error::Key)?;
@@ -197,23 +198,31 @@ impl LocalToken {
         debug_assert_eq!(sk.len(), V4::LOCAL_KEY);
 
         let mut m1 = [0u8; Self::M1_LEN];
-        m1[..21].copy_from_slice(Self::DOMAIN_SEPARATOR_ENC.as_bytes());
-        m1[21..].copy_from_slice(n);
+        let (separator, nonce) = m1.split_at_mut(Self::DOMAIN_SEPARATOR_ENC.len());
+        separator.copy_from_slice(Self::DOMAIN_SEPARATOR_ENC.as_bytes());
+        nonce.copy_from_slice(n);
 
         let mut m2 = [0u8; Self::M2_LEN];
-        m2[..24].copy_from_slice(Self::DOMAIN_SEPARATOR_AUTH.as_bytes());
-        m2[24..].copy_from_slice(n);
+        let (separator, nonce) = m2.split_at_mut(Self::DOMAIN_SEPARATOR_AUTH.len());
+        separator.copy_from_slice(Self::DOMAIN_SEPARATOR_AUTH.as_bytes());
+        nonce.copy_from_slice(n);
 
-        let sk = blake2b::SecretKey::try_from(sk).unwrap();
-        let mut b2_ctx = Blake2b::new(&sk, 56).unwrap();
-        b2_ctx.update(&m1).unwrap();
-        let tmp = b2_ctx.finalize().unwrap();
-        let enc_key = EncKey::try_from(&tmp.unprotected_as_ref()[..32]).unwrap();
-        let n2 = EncNonce::try_from(&tmp.unprotected_as_ref()[32..]).unwrap();
+        let sk = blake2b::SecretKey::try_from(sk).map_err(|_| Error::Key)?;
+        let mut b2_ctx = Blake2b::new(&sk, 56).map_err(|_| Error::Encryption)?;
+        b2_ctx.update(&m1).map_err(|_| Error::Encryption)?;
+        let tmp = b2_ctx.finalize().map_err(|_| Error::Encryption)?;
+        let (enc_key_bytes, nonce_bytes) = tmp
+            .unprotected_as_ref()
+            .split_at_checked(32)
+            .ok_or(Error::Encryption)?;
+        let enc_key = EncKey::try_from(enc_key_bytes).map_err(|_| Error::Encryption)?;
+        let n2 = EncNonce::try_from(nonce_bytes).map_err(|_| Error::Encryption)?;
 
-        b2_ctx = Blake2b::new(&sk, V4::LOCAL_TAG).unwrap();
-        b2_ctx.update(&m2).unwrap();
-        let auth_key = AuthKey::try_from(b2_ctx.finalize().unwrap().unprotected_as_ref()).unwrap();
+        b2_ctx = Blake2b::new(&sk, V4::LOCAL_TAG).map_err(|_| Error::Encryption)?;
+        b2_ctx.update(&m2).map_err(|_| Error::Encryption)?;
+        let auth_tag = b2_ctx.finalize().map_err(|_| Error::Encryption)?;
+        let auth_key =
+            AuthKey::try_from(auth_tag.unprotected_as_ref()).map_err(|_| Error::Encryption)?;
 
         Ok((enc_key, n2, auth_key))
     }
@@ -239,22 +248,12 @@ impl LocalToken {
             .map_err(|_| Error::Encryption)?;
         let pre_auth = pae::pae(&[Self::HEADER.as_bytes(), nonce, ciphertext.as_slice(), f, i])?;
 
-        let mut b2_ctx = Blake2b::new(&auth_key, V4::LOCAL_TAG).unwrap();
+        let mut b2_ctx = Blake2b::new(&auth_key, V4::LOCAL_TAG).map_err(|_| Error::Encryption)?;
         b2_ctx
             .update(pre_auth.as_slice())
             .map_err(|_| Error::Encryption)?;
         let tag = b2_ctx.finalize().map_err(|_| Error::Encryption)?;
-
-        // nonce and tag lengths are both 32, so obviously safe to op::add
-        let concat_len: usize = match (nonce.len() + tag.len()).checked_add(ciphertext.len()) {
-            Some(len) => len,
-            None => return Err(Error::Encryption),
-        };
-        let mut concat = vec![0u8; concat_len];
-        concat[..32].copy_from_slice(nonce);
-        concat[32..32 + ciphertext.len()].copy_from_slice(ciphertext.as_slice());
-        concat[concat_len - V4::LOCAL_TAG..].copy_from_slice(tag.unprotected_as_ref());
-
+        let concat = [nonce, ciphertext.as_slice(), tag.unprotected_as_ref()].concat();
         let token_no_footer = format!("{}{}", Self::HEADER, encode_b64(concat)?);
 
         if f.is_empty() {
@@ -298,10 +297,12 @@ impl LocalToken {
         let i = implicit_assert.unwrap_or(&[]);
         let nc = token.untrusted_message();
 
-        let mut n: [u8; 32] = [0u8; V4::LOCAL_NONCE];
-        n.copy_from_slice(nc[..V4::LOCAL_NONCE].as_ref());
+        let n: [u8; V4::LOCAL_NONCE] = *nc.first_chunk().ok_or(Error::TokenFormat)?;
         let c = token.untrusted_payload();
-        let t = nc[nc.len() - V4::LOCAL_TAG..].as_ref();
+        let t = nc
+            .last_chunk::<{ V4::LOCAL_TAG }>()
+            .ok_or(Error::TokenFormat)?
+            .as_slice();
 
         let (enc_key, n2, auth_key) = Self::key_split(secret_key.as_bytes(), &n)?;
 

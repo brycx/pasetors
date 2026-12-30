@@ -36,6 +36,19 @@ use crate::version5::V5;
 #[cfg(feature = "v6")]
 use crate::version6::V6;
 
+/// Implement `FromStr` by delegating to `TryFrom<&str>` impl.
+macro_rules! impl_from_str {
+    ($type:ty) => {
+        impl core::str::FromStr for $type {
+            type Err = Error;
+
+            fn from_str(value: &str) -> Result<Self, Self::Err> {
+                Self::try_from(value)
+            }
+        }
+    };
+}
+
 /// Validate an input string to check if it is a well-formatted PASERK.
 ///
 /// Return the base64-encoded part of the serialized string.
@@ -46,12 +59,12 @@ fn validate_paserk_string(
     expected_len: usize,
 ) -> Result<Vec<u8>, Error> {
     let split = input.split('.').collect::<Vec<&str>>();
-    if split.len() != 3 {
+    let [version, key_type, data] = split.as_slice() else {
         return Err(Error::PaserkParsing);
-    }
+    };
 
-    if split[0] == version_id && split[1] == type_id {
-        let ret = decode_b64(split[2])?;
+    if *version == version_id && *key_type == type_id {
+        let ret = decode_b64(data)?;
         if ret.len() != expected_len {
             return Err(Error::PaserkParsing);
         }
@@ -88,6 +101,9 @@ impl TryFrom<&str> for SymmetricKey<V2> {
     }
 }
 
+#[cfg(feature = "v2")]
+impl_from_str!(SymmetricKey<V2>);
+
 #[cfg(feature = "v4")]
 impl FormatAsPaserk for SymmetricKey<V4> {
     fn fmt(&self, write: &mut dyn Write) -> core::fmt::Result {
@@ -107,6 +123,9 @@ impl TryFrom<&str> for SymmetricKey<V4> {
         })
     }
 }
+
+#[cfg(feature = "v4")]
+impl_from_str!(SymmetricKey<V4>);
 
 #[cfg(feature = "v2")]
 impl FormatAsPaserk for AsymmetricSecretKey<V2> {
@@ -128,6 +147,9 @@ impl TryFrom<&str> for AsymmetricSecretKey<V2> {
         Ok(ret)
     }
 }
+
+#[cfg(feature = "v2")]
+impl_from_str!(AsymmetricSecretKey<V2>);
 
 #[cfg(feature = "v3")]
 impl FormatAsPaserk for AsymmetricSecretKey<V3> {
@@ -152,6 +174,9 @@ impl TryFrom<&str> for AsymmetricSecretKey<V3> {
     }
 }
 
+#[cfg(feature = "v3")]
+impl_from_str!(AsymmetricSecretKey<V3>);
+
 #[cfg(feature = "v4")]
 impl FormatAsPaserk for AsymmetricSecretKey<V4> {
     fn fmt(&self, write: &mut dyn Write) -> core::fmt::Result {
@@ -173,6 +198,9 @@ impl TryFrom<&str> for AsymmetricSecretKey<V4> {
     }
 }
 
+#[cfg(feature = "v4")]
+impl_from_str!(AsymmetricSecretKey<V4>);
+
 #[cfg(feature = "v2")]
 impl FormatAsPaserk for AsymmetricPublicKey<V2> {
     fn fmt(&self, write: &mut dyn Write) -> core::fmt::Result {
@@ -192,6 +220,9 @@ impl TryFrom<&str> for AsymmetricPublicKey<V2> {
         })
     }
 }
+
+#[cfg(feature = "v2")]
+impl_from_str!(AsymmetricPublicKey<V2>);
 
 #[cfg(feature = "v3")]
 impl FormatAsPaserk for AsymmetricPublicKey<V3> {
@@ -213,6 +244,9 @@ impl TryFrom<&str> for AsymmetricPublicKey<V3> {
     }
 }
 
+#[cfg(feature = "v3")]
+impl_from_str!(AsymmetricPublicKey<V3>);
+
 #[cfg(feature = "v4")]
 impl FormatAsPaserk for AsymmetricPublicKey<V4> {
     fn fmt(&self, write: &mut dyn Write) -> core::fmt::Result {
@@ -232,6 +266,9 @@ impl TryFrom<&str> for AsymmetricPublicKey<V4> {
         })
     }
 }
+
+#[cfg(feature = "v4")]
+impl_from_str!(AsymmetricPublicKey<V4>);
 
 #[cfg(feature = "v5")]
 impl FormatAsPaserk for SymmetricKey<V5> {
@@ -255,6 +292,9 @@ impl TryFrom<&str> for SymmetricKey<V5> {
 }
 
 #[cfg(feature = "v5")]
+impl_from_str!(SymmetricKey<V5>);
+
+#[cfg(feature = "v5")]
 impl FormatAsPaserk for AsymmetricSecretKey<V5> {
     fn fmt(&self, write: &mut dyn Write) -> core::fmt::Result {
         write.write_str("k5.secret.")?;
@@ -276,6 +316,9 @@ impl TryFrom<&str> for AsymmetricSecretKey<V5> {
 }
 
 #[cfg(feature = "v5")]
+impl_from_str!(AsymmetricSecretKey<V5>);
+
+#[cfg(feature = "v5")]
 impl FormatAsPaserk for AsymmetricPublicKey<V5> {
     fn fmt(&self, write: &mut dyn Write) -> core::fmt::Result {
         write.write_str("k5.public.")?;
@@ -292,6 +335,9 @@ impl TryFrom<&str> for AsymmetricPublicKey<V5> {
         Self::from(&buf)
     }
 }
+
+#[cfg(feature = "v5")]
+impl_from_str!(AsymmetricPublicKey<V5>);
 
 #[cfg(feature = "v6")]
 impl FormatAsPaserk for SymmetricKey<V6> {
@@ -315,6 +361,9 @@ impl TryFrom<&str> for SymmetricKey<V6> {
 }
 
 #[cfg(feature = "v6")]
+impl_from_str!(SymmetricKey<V6>);
+
+#[cfg(feature = "v6")]
 impl FormatAsPaserk for AsymmetricSecretKey<V6> {
     fn fmt(&self, write: &mut dyn Write) -> core::fmt::Result {
         write.write_str("k6.secret.")?;
@@ -336,6 +385,9 @@ impl TryFrom<&str> for AsymmetricSecretKey<V6> {
 }
 
 #[cfg(feature = "v6")]
+impl_from_str!(AsymmetricSecretKey<V6>);
+
+#[cfg(feature = "v6")]
 impl FormatAsPaserk for AsymmetricPublicKey<V6> {
     fn fmt(&self, write: &mut dyn Write) -> core::fmt::Result {
         write.write_str("k6.public.")?;
@@ -352,6 +404,9 @@ impl TryFrom<&str> for AsymmetricPublicKey<V6> {
         Self::from(&buf)
     }
 }
+
+#[cfg(feature = "v6")]
+impl_from_str!(AsymmetricPublicKey<V6>);
 
 #[derive(Debug, Clone)]
 /// PASERK IDs.
@@ -434,6 +489,7 @@ impl From<&AsymmetricPublicKey<V4>> for Id {
 
 #[cfg(any(feature = "v3", feature = "v5"))]
 /// Calculate a PASERK ID for versions 1, 3 and 5: h || base64url(SHA384(h || p)[0:33]).
+#[expect(clippy::unwrap_used)] // NOTE(brycx): Fixed input lengths to SHA2 and Write to String, should never fail. Requires breaking to amek fallible.
 fn id_sha384(header: &str, key: &dyn FormatAsPaserk) -> Id {
     let mut hasher = sha384::Sha384::new();
     hasher.update(header.as_bytes()).unwrap();
@@ -441,7 +497,8 @@ fn id_sha384(header: &str, key: &dyn FormatAsPaserk) -> Id {
     let mut paserk_string = String::new();
     key.fmt(&mut paserk_string).unwrap();
     hasher.update(paserk_string.as_bytes()).unwrap();
-    let identifier = encode_b64(&hasher.finalize().unwrap().as_ref()[..33]).unwrap();
+    let digest = hasher.finalize().unwrap();
+    let identifier = encode_b64(digest.as_ref().split_at(33).0).unwrap();
     debug_assert_eq!(identifier.len(), 44);
 
     Id {
@@ -452,6 +509,7 @@ fn id_sha384(header: &str, key: &dyn FormatAsPaserk) -> Id {
 
 #[cfg(any(feature = "v2", feature = "v4", feature = "v6"))]
 /// Calculate a PASERK ID for versions 2, 4 and 6: h || base64url(BLAKE2b-264(h || p)).
+#[expect(clippy::unwrap_used)] // NOTE(brycx): Fixed input lengths to BLAKE2 and Write to String, should never fail. Requires breaking to amek fallible.
 fn id_blake2b(header: &str, key: &dyn FormatAsPaserk) -> Id {
     let mut hasher = blake2b::Blake2b::new(33).unwrap();
     hasher.update(header.as_bytes()).unwrap();
@@ -529,20 +587,20 @@ impl TryFrom<&str> for Id {
 
     fn try_from(value: &str) -> Result<Self, Self::Error> {
         let split = value.split('.').collect::<Vec<&str>>();
-        if split.len() != 3 {
+        let [version, key_type, identifier] = split.as_slice() else {
             return Err(Error::PaserkParsing);
-        }
+        };
 
-        let header = match (split[0], split[1]) {
+        let header = match (*version, *key_type) {
             ("k2", "lid" | "sid" | "pid")
             | ("k3", "sid" | "pid")
             | ("k4", "lid" | "sid" | "pid")
             | ("k5", "lid" | "sid" | "pid")
-            | ("k6", "lid" | "sid" | "pid") => format!("{}.{}.", split[0], split[1]),
+            | ("k6", "lid" | "sid" | "pid") => format!("{version}.{key_type}."),
             _ => return Err(Error::PaserkParsing),
         };
 
-        let expected_len = match split[0] {
+        let expected_len = match *version {
             #[cfg(feature = "v2")]
             "k2" => V2::PASERK_ID,
             #[cfg(feature = "v3")]
@@ -555,16 +613,18 @@ impl TryFrom<&str> for Id {
             "k6" => V6::PASERK_ID,
             _ => return Err(Error::PaserkParsing),
         };
-        if split[2].len() != expected_len {
+        if identifier.len() != expected_len {
             return Err(Error::PaserkParsing);
         }
 
         Ok(Self {
             header,
-            identifier: split[2].to_string(),
+            identifier: (*identifier).to_string(),
         })
     }
 }
+
+impl_from_str!(Id);
 
 #[cfg(test)]
 #[cfg(feature = "std")]
