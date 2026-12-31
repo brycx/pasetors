@@ -1,6 +1,6 @@
 ### 0.9.1
 
-**Date:** TBD.
+**Date:** December 31, 2026.
 
 **Changelog:**
 - Apply strict clippy lints (CI denies on warnings, so effectively they have all been treated as `error`):
