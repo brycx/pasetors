@@ -98,3 +98,9 @@ v5 = ["orion", "aes", "ctr", "aes/zeroize", "ctr/zeroize"]
 v6 = ["orion"]
 paserk = ["orion"]
 
+[lints.clippy]
+unwrap_used      = "warn"
+expect_used      = "warn"
+panic            = "warn"
+indexing_slicing = "warn"
+arithmetic_side_effects = "warn"

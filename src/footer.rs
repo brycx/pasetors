@@ -121,6 +121,7 @@ impl Footer {
 
     #[cfg(feature = "paserk")]
     /// Set the `kid` claim. If it already exists, replace it with the new.
+    #[expect(clippy::unwrap_used)] // NOTE(brycx): Can a write to [`String`] ever fail? I don't think so? Either way would require new brekaing to fix fallible
     pub fn key_id(&mut self, id: &Id) {
         let mut paserk_kid = String::new();
         id.fmt(&mut paserk_kid).unwrap();
@@ -158,7 +159,8 @@ impl Footer {
         if string.len() > self.max_len {
             return Err(Error::FooterParsing);
         }
-        if Regex::new(r#"[^\\]":"#).unwrap().find_iter(string).count() > self.max_keys {
+        let key_pattern = Regex::new(r#"[^\\]":"#).map_err(|_| Error::FooterParsing)?;
+        if key_pattern.find_iter(string).count() > self.max_keys {
             return Err(Error::FooterParsing);
         }
 

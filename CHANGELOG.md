@@ -1,3 +1,16 @@
+### 0.9.1
+
+**Date:** TBD.
+
+**Changelog:**
+- Apply strict clippy lints (CI denies on warnings, so effectively they have all been treated as `error`):
+	- `unwrap_used = "warn"`
+	- `expect_used = "warn"`
+	- `panic = "warn"`
+	- `indexing_slicing = "warn"`
+	- `arithmetic_side_effects = "warn"`
+- Provide `FromStr` impls for `Id`, PASERK and `UntrustedToken`.
+
 ### 0.9.0
 
 __Date:__ December 21, 2026.

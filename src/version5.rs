@@ -209,7 +209,7 @@ impl PublicToken {
         let i = implicit_assert.unwrap_or(&[]);
         let sm = token.untrusted_message();
         let m = token.untrusted_payload();
-        let s = mldsa87::Signature::try_from(sm[m.len()..m.len() + V5::PUBLIC_SIG].as_ref())
+        let s = mldsa87::Signature::try_from(sm.get(m.len()..).ok_or(Error::TokenFormat)?)
             .map_err(|_| Error::TokenValidation)?;
 
         let m2 = pae::pae(&[public_key.as_bytes(), Self::HEADER.as_bytes(), m, f, i])?;
@@ -246,27 +246,29 @@ impl LocalToken {
         debug_assert_eq!(sk.len(), V5::LOCAL_KEY);
 
         let mut m1 = [0u8; Self::M1_LEN];
-        m1[..21].copy_from_slice(Self::DOMAIN_SEPARATOR_ENC.as_bytes());
-        m1[21..].copy_from_slice(n);
+        let (separator, nonce) = m1.split_at_mut(Self::DOMAIN_SEPARATOR_ENC.len());
+        separator.copy_from_slice(Self::DOMAIN_SEPARATOR_ENC.as_bytes());
+        nonce.copy_from_slice(n);
 
         let mut m2 = [0u8; Self::M2_LEN];
-        m2[..24].copy_from_slice(Self::DOMAIN_SEPARATOR_AUTH.as_bytes());
-        m2[24..].copy_from_slice(n);
+        let (separator, nonce) = m2.split_at_mut(Self::DOMAIN_SEPARATOR_AUTH.len());
+        separator.copy_from_slice(Self::DOMAIN_SEPARATOR_AUTH.as_bytes());
+        nonce.copy_from_slice(n);
 
         let mut okm_out = Zeroizing::new([0u8; 48]);
         let mut ek = Zeroizing::new([0u8; 32]);
         let mut n2 = Zeroizing::new([0u8; 16]);
 
-        // NOTE: Should never panic with these hardcoded lengths.
-        Hkdf::<SHA384>::derive_key(&[], sk, Some(&m1), okm_out.as_mut()).unwrap();
-        ek.copy_from_slice(&okm_out[..32]);
-        n2.copy_from_slice(&okm_out[32..48]);
-        // NOTE: Should never panic with these hardcoded lengths.
-        Hkdf::<SHA384>::derive_key(&[], sk, Some(&m2), okm_out.as_mut()).unwrap();
+        Hkdf::<SHA384>::derive_key(&[], sk, Some(&m1), okm_out.as_mut())
+            .map_err(|_| Error::Encryption)?;
+        let (ek_bytes, n2_bytes) = okm_out.split_at(32);
+        ek.copy_from_slice(ek_bytes);
+        n2.copy_from_slice(n2_bytes);
+        Hkdf::<SHA384>::derive_key(&[], sk, Some(&m2), okm_out.as_mut())
+            .map_err(|_| Error::Encryption)?;
 
         let cipher = Aes256Ctr128BE::new(&(*ek).into(), &(*n2).into());
-        // NOTE: Should never panic with these hardcoded lengths.
-        let mk = MacKey::try_from(okm_out.as_ref()).unwrap();
+        let mk = MacKey::try_from(okm_out.as_ref()).map_err(|_| Error::Encryption)?;
 
         Ok((cipher, mk))
     }
@@ -294,17 +296,7 @@ impl LocalToken {
         let tag =
             HmacSha384::hmac(&hmac_key, pre_auth.as_slice()).map_err(|_| Error::Encryption)?;
         debug_assert_eq!(tag.len(), V5::LOCAL_TAG);
-
-        // nonce and tag lengths are 32 and 48, so obviously safe to op::add
-        let concat_len: usize = match (nonce.len() + tag.len()).checked_add(ciphertext.len()) {
-            Some(len) => len,
-            None => return Err(Error::Encryption),
-        };
-        let mut concat = vec![0u8; concat_len];
-        concat[..32].copy_from_slice(nonce);
-        concat[32..32 + ciphertext.len()].copy_from_slice(ciphertext.as_slice());
-        concat[concat_len - V5::LOCAL_TAG..].copy_from_slice(tag.unprotected_as_ref());
-
+        let concat = [nonce, ciphertext.as_slice(), tag.unprotected_as_ref()].concat();
         let token_no_footer = format!("{}{}", Self::HEADER, encode_b64(concat)?);
 
         if f.is_empty() {
@@ -348,10 +340,12 @@ impl LocalToken {
         let i = implicit_assert.unwrap_or(&[]);
         let nc = token.untrusted_message();
 
-        let mut n: [u8; 32] = [0u8; V5::LOCAL_NONCE];
-        n.copy_from_slice(nc[..V5::LOCAL_NONCE].as_ref());
+        let n: [u8; V5::LOCAL_NONCE] = *nc.first_chunk().ok_or(Error::TokenFormat)?;
         let c = token.untrusted_payload();
-        let t = nc[nc.len() - V5::LOCAL_TAG..].as_ref();
+        let t = nc
+            .last_chunk::<{ V5::LOCAL_TAG }>()
+            .ok_or(Error::TokenFormat)?
+            .as_slice();
 
         let (mut cipher_ctx, hmac_key) = Self::key_split(secret_key.as_bytes(), &n)?;
 
