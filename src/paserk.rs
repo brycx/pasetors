@@ -787,6 +787,7 @@ mod tests {
     #[cfg(feature = "v2")]
     mod v2 {
         use super::*;
+        use core::str::FromStr;
 
         test_id_type!(
             test_local_k2_id,
@@ -881,11 +882,64 @@ mod tests {
                 )
                 .is_err()
             );
+            assert!(
+                SymmetricKey::<V2>::from_str(
+                    "k2.local.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+                )
+                .is_ok()
+            );
+            assert!(
+                SymmetricKey::<V2>::from_str(
+                    "k4.local.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+                )
+                .is_err()
+            );
+            assert!(
+                SymmetricKey::<V2>::from_str(
+                    "k2.public.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+                )
+                .is_err()
+            );
+            assert!(
+                SymmetricKey::<V2>::from_str(
+                    "k4.public.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+                )
+                .is_err()
+            );
+
+            assert!(
+                AsymmetricPublicKey::<V2>::from_str(
+                    "k2.public.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+                )
+                .is_ok()
+            );
+            assert!(
+                AsymmetricPublicKey::<V2>::from_str(
+                    "k4.public.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+                )
+                .is_err()
+            );
+            assert!(
+                AsymmetricPublicKey::<V2>::from_str(
+                    "k2.local.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+                )
+                .is_err()
+            );
+            assert!(
+                AsymmetricPublicKey::<V2>::from_str(
+                    "k4.local.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+                )
+                .is_err()
+            );
 
             assert!(AsymmetricSecretKey::<V2>::try_from("k2.secret.cHFyc3R1dnd4eXp7fH1-f4CBgoOEhYaHiImKi4yNjo8c5WpIyC_5kWKhS8VEYSZ05dYfuTF-ZdQFV4D9vLTcNQ").is_ok());
             assert!(AsymmetricSecretKey::<V2>::try_from("k4.secret.cHFyc3R1dnd4eXp7fH1-f4CBgoOEhYaHiImKi4yNjo8c5WpIyC_5kWKhS8VEYSZ05dYfuTF-ZdQFV4D9vLTcNQ").is_err());
             assert!(AsymmetricSecretKey::<V2>::try_from("k2.local.cHFyc3R1dnd4eXp7fH1-f4CBgoOEhYaHiImKi4yNjo8c5WpIyC_5kWKhS8VEYSZ05dYfuTF-ZdQFV4D9vLTcNQ").is_err());
             assert!(AsymmetricSecretKey::<V2>::try_from("k4.local.cHFyc3R1dnd4eXp7fH1-f4CBgoOEhYaHiImKi4yNjo8c5WpIyC_5kWKhS8VEYSZ05dYfuTF-ZdQFV4D9vLTcNQ").is_err());
+            assert!(AsymmetricSecretKey::<V2>::from_str("k2.secret.cHFyc3R1dnd4eXp7fH1-f4CBgoOEhYaHiImKi4yNjo8c5WpIyC_5kWKhS8VEYSZ05dYfuTF-ZdQFV4D9vLTcNQ").is_ok());
+            assert!(AsymmetricSecretKey::<V2>::from_str("k4.secret.cHFyc3R1dnd4eXp7fH1-f4CBgoOEhYaHiImKi4yNjo8c5WpIyC_5kWKhS8VEYSZ05dYfuTF-ZdQFV4D9vLTcNQ").is_err());
+            assert!(AsymmetricSecretKey::<V2>::from_str("k2.local.cHFyc3R1dnd4eXp7fH1-f4CBgoOEhYaHiImKi4yNjo8c5WpIyC_5kWKhS8VEYSZ05dYfuTF-ZdQFV4D9vLTcNQ").is_err());
+            assert!(AsymmetricSecretKey::<V2>::from_str("k4.local.cHFyc3R1dnd4eXp7fH1-f4CBgoOEhYaHiImKi4yNjo8c5WpIyC_5kWKhS8VEYSZ05dYfuTF-ZdQFV4D9vLTcNQ").is_err());
         }
     }
 
@@ -893,6 +947,7 @@ mod tests {
     #[cfg(feature = "v3")]
     mod v3 {
         use super::*;
+        use core::str::FromStr;
 
         test_id_type!(
             test_secret_k3_id,
@@ -973,6 +1028,55 @@ mod tests {
                 )
                 .is_err()
             );
+            assert!(
+                AsymmetricPublicKey::<V3>::from_str(
+                    "k3.public.AgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+                )
+                .is_ok()
+            );
+            assert!(
+                AsymmetricPublicKey::<V3>::from_str(
+                    "k4.public.AgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+                )
+                .is_err()
+            );
+            assert!(
+                AsymmetricPublicKey::<V3>::from_str(
+                    "k3.local.AgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+                )
+                .is_err()
+            );
+            assert!(
+                AsymmetricPublicKey::<V3>::from_str(
+                    "k4.local.AgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+                )
+                .is_err()
+            );
+
+            assert!(
+                AsymmetricSecretKey::<V3>::from_str(
+                    "k3.secret.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB"
+                )
+                .is_ok()
+            );
+            assert!(
+                AsymmetricSecretKey::<V3>::from_str(
+                    "k4.secret.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB"
+                )
+                .is_err()
+            );
+            assert!(
+                AsymmetricSecretKey::<V3>::from_str(
+                    "k3.public.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB"
+                )
+                .is_err()
+            );
+            assert!(
+                AsymmetricSecretKey::<V3>::from_str(
+                    "k4.public.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB"
+                )
+                .is_err()
+            );
         }
     }
 
@@ -980,6 +1084,7 @@ mod tests {
     #[cfg(feature = "v4")]
     mod v4 {
         use super::*;
+        use core::str::FromStr;
 
         test_id_type!(
             test_local_k4_id,
@@ -1074,11 +1179,64 @@ mod tests {
                 )
                 .is_err()
             );
+            assert!(
+                SymmetricKey::<V4>::from_str(
+                    "k4.local.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+                )
+                .is_ok()
+            );
+            assert!(
+                SymmetricKey::<V4>::from_str(
+                    "k2.local.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+                )
+                .is_err()
+            );
+            assert!(
+                SymmetricKey::<V4>::from_str(
+                    "k4.public.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+                )
+                .is_err()
+            );
+            assert!(
+                SymmetricKey::<V4>::from_str(
+                    "k2.public.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+                )
+                .is_err()
+            );
+
+            assert!(
+                AsymmetricPublicKey::<V4>::from_str(
+                    "k4.public.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+                )
+                .is_ok()
+            );
+            assert!(
+                AsymmetricPublicKey::<V4>::from_str(
+                    "k2.public.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+                )
+                .is_err()
+            );
+            assert!(
+                AsymmetricPublicKey::<V4>::from_str(
+                    "k4.local.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+                )
+                .is_err()
+            );
+            assert!(
+                AsymmetricPublicKey::<V4>::from_str(
+                    "k2.local.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+                )
+                .is_err()
+            );
 
             assert!(AsymmetricSecretKey::<V4>::try_from("k4.secret.cHFyc3R1dnd4eXp7fH1-f4CBgoOEhYaHiImKi4yNjo8c5WpIyC_5kWKhS8VEYSZ05dYfuTF-ZdQFV4D9vLTcNQ").is_ok());
             assert!(AsymmetricSecretKey::<V4>::try_from("k2.secret.cHFyc3R1dnd4eXp7fH1-f4CBgoOEhYaHiImKi4yNjo8c5WpIyC_5kWKhS8VEYSZ05dYfuTF-ZdQFV4D9vLTcNQ").is_err());
             assert!(AsymmetricSecretKey::<V4>::try_from("k4.local.cHFyc3R1dnd4eXp7fH1-f4CBgoOEhYaHiImKi4yNjo8c5WpIyC_5kWKhS8VEYSZ05dYfuTF-ZdQFV4D9vLTcNQ").is_err());
             assert!(AsymmetricSecretKey::<V4>::try_from("k2.local.cHFyc3R1dnd4eXp7fH1-f4CBgoOEhYaHiImKi4yNjo8c5WpIyC_5kWKhS8VEYSZ05dYfuTF-ZdQFV4D9vLTcNQ").is_err());
+            assert!(AsymmetricSecretKey::<V4>::from_str("k4.secret.cHFyc3R1dnd4eXp7fH1-f4CBgoOEhYaHiImKi4yNjo8c5WpIyC_5kWKhS8VEYSZ05dYfuTF-ZdQFV4D9vLTcNQ").is_ok());
+            assert!(AsymmetricSecretKey::<V4>::from_str("k2.secret.cHFyc3R1dnd4eXp7fH1-f4CBgoOEhYaHiImKi4yNjo8c5WpIyC_5kWKhS8VEYSZ05dYfuTF-ZdQFV4D9vLTcNQ").is_err());
+            assert!(AsymmetricSecretKey::<V4>::from_str("k4.local.cHFyc3R1dnd4eXp7fH1-f4CBgoOEhYaHiImKi4yNjo8c5WpIyC_5kWKhS8VEYSZ05dYfuTF-ZdQFV4D9vLTcNQ").is_err());
+            assert!(AsymmetricSecretKey::<V4>::from_str("k2.local.cHFyc3R1dnd4eXp7fH1-f4CBgoOEhYaHiImKi4yNjo8c5WpIyC_5kWKhS8VEYSZ05dYfuTF-ZdQFV4D9vLTcNQ").is_err());
         }
     }
 
@@ -1086,6 +1244,7 @@ mod tests {
     #[cfg(feature = "v5")]
     mod v5 {
         use super::*;
+        use core::str::FromStr;
 
         test_id_type!(
             test_local_k5_id,
@@ -1204,6 +1363,48 @@ mod tests {
             assert!(
                 AsymmetricPublicKey::<V5>::try_from(format!("k5.local.{b64_pk}").as_str()).is_err()
             );
+
+            assert!(SymmetricKey::<V5>::from_str(format!("k5.local.{b64_32}").as_str()).is_ok());
+            assert!(SymmetricKey::<V5>::from_str(format!("k6.local.{b64_32}").as_str()).is_err());
+            assert!(SymmetricKey::<V5>::from_str(format!("k4.local.{b64_32}").as_str()).is_err());
+            assert!(SymmetricKey::<V5>::from_str(format!("k5.secret.{b64_32}").as_str()).is_err());
+            assert!(SymmetricKey::<V5>::from_str(format!("k5.public.{b64_32}").as_str()).is_err());
+
+            assert!(
+                AsymmetricSecretKey::<V5>::from_str(format!("k5.secret.{b64_32}").as_str()).is_ok()
+            );
+            assert!(
+                AsymmetricSecretKey::<V5>::from_str(format!("k6.secret.{b64_32}").as_str())
+                    .is_err()
+            );
+            assert!(
+                AsymmetricSecretKey::<V5>::from_str(format!("k4.secret.{b64_32}").as_str())
+                    .is_err()
+            );
+            assert!(
+                AsymmetricSecretKey::<V5>::from_str(format!("k5.local.{b64_32}").as_str()).is_err()
+            );
+
+            let pk = AsymmetricPublicKey::<V5>::try_from(
+                &AsymmetricSecretKey::<V5>::from_str(format!("k5.secret.{b64_32}").as_str())
+                    .unwrap(),
+            )
+            .unwrap();
+            let b64_pk = encode_b64(pk.as_bytes()).unwrap();
+            assert!(
+                AsymmetricPublicKey::<V5>::from_str(format!("k5.public.{b64_pk}").as_str()).is_ok()
+            );
+            assert!(
+                AsymmetricPublicKey::<V5>::from_str(format!("k6.public.{b64_pk}").as_str())
+                    .is_err()
+            );
+            assert!(
+                AsymmetricPublicKey::<V5>::from_str(format!("k5.secret.{b64_pk}").as_str())
+                    .is_err()
+            );
+            assert!(
+                AsymmetricPublicKey::<V5>::from_str(format!("k5.local.{b64_pk}").as_str()).is_err()
+            );
         }
     }
 
@@ -1211,6 +1412,7 @@ mod tests {
     #[cfg(feature = "v6")]
     mod v6 {
         use super::*;
+        use core::str::FromStr;
 
         test_id_type!(
             test_local_k6_id,
@@ -1328,6 +1530,48 @@ mod tests {
             );
             assert!(
                 AsymmetricPublicKey::<V6>::try_from(format!("k6.local.{b64_pk}").as_str()).is_err()
+            );
+
+            assert!(SymmetricKey::<V6>::from_str(format!("k6.local.{b64_32}").as_str()).is_ok());
+            assert!(SymmetricKey::<V6>::from_str(format!("k5.local.{b64_32}").as_str()).is_err());
+            assert!(SymmetricKey::<V6>::from_str(format!("k4.local.{b64_32}").as_str()).is_err());
+            assert!(SymmetricKey::<V6>::from_str(format!("k6.secret.{b64_32}").as_str()).is_err());
+            assert!(SymmetricKey::<V6>::from_str(format!("k6.public.{b64_32}").as_str()).is_err());
+
+            assert!(
+                AsymmetricSecretKey::<V6>::from_str(format!("k6.secret.{b64_32}").as_str()).is_ok()
+            );
+            assert!(
+                AsymmetricSecretKey::<V6>::from_str(format!("k5.secret.{b64_32}").as_str())
+                    .is_err()
+            );
+            assert!(
+                AsymmetricSecretKey::<V6>::from_str(format!("k4.secret.{b64_32}").as_str())
+                    .is_err()
+            );
+            assert!(
+                AsymmetricSecretKey::<V6>::from_str(format!("k6.local.{b64_32}").as_str()).is_err()
+            );
+
+            let pk = AsymmetricPublicKey::<V6>::try_from(
+                &AsymmetricSecretKey::<V6>::from_str(format!("k6.secret.{b64_32}").as_str())
+                    .unwrap(),
+            )
+            .unwrap();
+            let b64_pk = encode_b64(pk.as_bytes()).unwrap();
+            assert!(
+                AsymmetricPublicKey::<V6>::from_str(format!("k6.public.{b64_pk}").as_str()).is_ok()
+            );
+            assert!(
+                AsymmetricPublicKey::<V6>::from_str(format!("k5.public.{b64_pk}").as_str())
+                    .is_err()
+            );
+            assert!(
+                AsymmetricPublicKey::<V6>::from_str(format!("k6.secret.{b64_pk}").as_str())
+                    .is_err()
+            );
+            assert!(
+                AsymmetricPublicKey::<V6>::from_str(format!("k6.local.{b64_pk}").as_str()).is_err()
             );
         }
     }

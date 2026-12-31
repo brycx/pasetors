@@ -339,6 +339,7 @@ mod tests_untrusted {
     use crate::errors::Error;
     use crate::version::private::Version;
     use crate::{version2::V2, version3::V3, version4::V4, version5::V5, version6::V6};
+    use core::str::FromStr;
 
     const V2_PUBLIC_TOKEN: &str = "v2.public.eyJkYXRhIjoidGhpcyBpcyBhIHNpZ25lZCBtZXNzYWdlIiwiZXhwIjoiMjAxOS0wMS0wMVQwMDowMDowMCswMDowMCJ9flsZsx_gYCR0N_Ec2QxJFFpvQAs7h9HtKwbVK2n1MJ3Rz-hwe8KUqjnd8FAnIJZ601tp7lGkguU63oGbomhoBw.eyJraWQiOiJ6VmhNaVBCUDlmUmYyc25FY1Q3Z0ZUaW9lQTlDT2NOeTlEZmdMMVc2MGhhTiJ9";
     const V2_LOCAL_TOKEN: &str = "v2.local.5K4SCXNhItIhyNuVIZcwrdtaDKiyF81-eWHScuE0idiVqCo72bbjo07W05mqQkhLZdVbxEa5I_u5sgVk1QLkcWEcOSlLHwNpCkvmGGlbCdNExn6Qclw3qTKIIl5-zSLIrxZqOLwcFLYbVK1SrQ.eyJraWQiOiJ6VmhNaVBCUDlmUmYyc25FY1Q3Z0ZUaW9lQTlDT2NOeTlEZmdMMVc2MGhhTiJ9";
@@ -466,6 +467,46 @@ mod tests_untrusted {
         );
         assert_eq!(
             UntrustedToken::<Public, V6>::try_from("").unwrap_err(),
+            Error::TokenFormat
+        );
+        assert_eq!(
+            UntrustedToken::<Local, V2>::from_str("").unwrap_err(),
+            Error::TokenFormat
+        );
+        assert_eq!(
+            UntrustedToken::<Public, V2>::from_str("").unwrap_err(),
+            Error::TokenFormat
+        );
+        assert_eq!(
+            UntrustedToken::<Local, V3>::from_str("").unwrap_err(),
+            Error::TokenFormat
+        );
+        assert_eq!(
+            UntrustedToken::<Public, V3>::from_str("").unwrap_err(),
+            Error::TokenFormat
+        );
+        assert_eq!(
+            UntrustedToken::<Local, V4>::from_str("").unwrap_err(),
+            Error::TokenFormat
+        );
+        assert_eq!(
+            UntrustedToken::<Public, V4>::from_str("").unwrap_err(),
+            Error::TokenFormat
+        );
+        assert_eq!(
+            UntrustedToken::<Local, V5>::from_str("").unwrap_err(),
+            Error::TokenFormat
+        );
+        assert_eq!(
+            UntrustedToken::<Public, V5>::from_str("").unwrap_err(),
+            Error::TokenFormat
+        );
+        assert_eq!(
+            UntrustedToken::<Local, V6>::from_str("").unwrap_err(),
+            Error::TokenFormat
+        );
+        assert_eq!(
+            UntrustedToken::<Public, V6>::from_str("").unwrap_err(),
             Error::TokenFormat
         );
     }
@@ -630,6 +671,8 @@ mod tests_untrusted {
         let valid_no_footer = "v2.local.97TTOvgwIxNGvV80XKiGZg_kD3tsXM_-qB4dZGHOeN1cTkgQ4PnW8888l802W8d9AvEGnoNBY3BnqHORy8a5cC8aKpbA0En8XELw2yDk2f1sVODyfnDbi6rEGMY3pSfCbLWMM2oHJxvlEl2XbQ";
         // "2-E-5"
         let valid_with_footer = "v2.local.5K4SCXNhItIhyNuVIZcwrdtaDKiyF81-eWHScuE0idiVqCo72bbjo07W05mqQkhLZdVbxEa5I_u5sgVk1QLkcWEcOSlLHwNpCkvmGGlbCdNExn6Qclw3qTKIIl5-zSLIrxZqOLwcFLYbVK1SrQ.eyJraWQiOiJ6VmhNaVBCUDlmUmYyc25FY1Q3Z0ZUaW9lQTlDT2NOeTlEZmdMMVc2MGhhTiJ9";
+        assert!(UntrustedToken::<Local, V2>::from_str(valid_no_footer).is_ok());
+        assert!(UntrustedToken::<Local, V2>::from_str(valid_with_footer).is_ok());
 
         let untrusted_no_footer = UntrustedToken::<Local, V2>::try_from(valid_no_footer).unwrap();
         let untrusted_with_footer =
@@ -650,6 +693,8 @@ mod tests_untrusted {
         let valid_no_footer = "v2.public.eyJkYXRhIjoidGhpcyBpcyBhIHNpZ25lZCBtZXNzYWdlIiwiZXhwIjoiMjAxOS0wMS0wMVQwMDowMDowMCswMDowMCJ9HQr8URrGntTu7Dz9J2IF23d1M7-9lH9xiqdGyJNvzp4angPW5Esc7C5huy_M8I8_DjJK2ZXC2SUYuOFM-Q_5Cw";
         // "2-S-2"
         let valid_with_footer = "v2.public.eyJkYXRhIjoidGhpcyBpcyBhIHNpZ25lZCBtZXNzYWdlIiwiZXhwIjoiMjAxOS0wMS0wMVQwMDowMDowMCswMDowMCJ9flsZsx_gYCR0N_Ec2QxJFFpvQAs7h9HtKwbVK2n1MJ3Rz-hwe8KUqjnd8FAnIJZ601tp7lGkguU63oGbomhoBw.eyJraWQiOiJ6VmhNaVBCUDlmUmYyc25FY1Q3Z0ZUaW9lQTlDT2NOeTlEZmdMMVc2MGhhTiJ9";
+        assert!(UntrustedToken::<Public, V2>::from_str(valid_no_footer).is_ok());
+        assert!(UntrustedToken::<Public, V2>::from_str(valid_with_footer).is_ok());
 
         let untrusted_no_footer = UntrustedToken::<Public, V2>::try_from(valid_no_footer).unwrap();
         let untrusted_with_footer =
@@ -680,6 +725,8 @@ mod tests_untrusted {
         let valid_no_footer = "v3.public.eyJkYXRhIjoidGhpcyBpcyBhIHNpZ25lZCBtZXNzYWdlIiwiZXhwIjoiMjAyMi0wMS0wMVQwMDowMDowMCswMDowMCJ9qqEwwrKHKi5lJ7b9MBKc0G4MGZy0ptUiMv3lAUAaz-JY_zjoqBSIxMxhfAoeNYiSyvfUErj76KOPWm1OeNnBPkTSespeSXDGaDfxeIrl3bRrPEIy7tLwLAIsRzsXkfph";
         // "3-S-2"
         let valid_with_footer = "v3.public.eyJkYXRhIjoidGhpcyBpcyBhIHNpZ25lZCBtZXNzYWdlIiwiZXhwIjoiMjAyMi0wMS0wMVQwMDowMDowMCswMDowMCJ9ZWrbGZ6L0MDK72skosUaS0Dz7wJ_2bMcM6tOxFuCasO9GhwHrvvchqgXQNLQQyWzGC2wkr-VKII71AvkLpC8tJOrzJV1cap9NRwoFzbcXjzMZyxQ0wkshxZxx8ImmNWP.eyJraWQiOiJkWWtJU3lseFFlZWNFY0hFTGZ6Rjg4VVpyd2JMb2xOaUNkcHpVSEd3OVVxbiJ9";
+        assert!(UntrustedToken::<Public, V3>::from_str(valid_no_footer).is_ok());
+        assert!(UntrustedToken::<Public, V3>::from_str(valid_with_footer).is_ok());
 
         let untrusted_no_footer = UntrustedToken::<Public, V3>::try_from(valid_no_footer).unwrap();
         let untrusted_with_footer =
@@ -710,6 +757,8 @@ mod tests_untrusted {
         let valid_no_footer = "v4.public.eyJkYXRhIjoidGhpcyBpcyBhIHNpZ25lZCBtZXNzYWdlIiwiZXhwIjoiMjAyMi0wMS0wMVQwMDowMDowMCswMDowMCJ9bg_XBBzds8lTZShVlwwKSgeKpLT3yukTw6JUz3W4h_ExsQV-P0V54zemZDcAxFaSeef1QlXEFtkqxT1ciiQEDA";
         // "4-S-2"
         let valid_with_footer = "v4.public.eyJkYXRhIjoidGhpcyBpcyBhIHNpZ25lZCBtZXNzYWdlIiwiZXhwIjoiMjAyMi0wMS0wMVQwMDowMDowMCswMDowMCJ9v3Jt8mx_TdM2ceTGoqwrh4yDFn0XsHvvV_D0DtwQxVrJEBMl0F2caAdgnpKlt4p7xBnx1HcO-SPo8FPp214HDw.eyJraWQiOiJ6VmhNaVBCUDlmUmYyc25FY1Q3Z0ZUaW9lQTlDT2NOeTlEZmdMMVc2MGhhTiJ9";
+        assert!(UntrustedToken::<Public, V4>::from_str(valid_no_footer).is_ok());
+        assert!(UntrustedToken::<Public, V4>::from_str(valid_with_footer).is_ok());
 
         let untrusted_no_footer = UntrustedToken::<Public, V4>::try_from(valid_no_footer).unwrap();
         let untrusted_with_footer =
@@ -740,6 +789,8 @@ mod tests_untrusted {
         let valid_no_footer = "v4.local.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAr68PS4AXe7If_ZgesdkUMvSwscFlAl1pk5HC0e8kApeaqMfGo_7OpBnwJOAbY9V7WU6abu74MmcUE8YWAiaArVI8XJ5hOb_4v9RmDkneN0S92dx0OW4pgy7omxgf3S8c3LlQg";
         // "4-E-5"
         let valid_with_footer = "v4.local.32VIErrEkmY4JVILovbmfPXKW9wT1OdQepjMTC_MOtjA4kiqw7_tcaOM5GNEcnTxl60WkwMsYXw6FSNb_UdJPXjpzm0KW9ojM5f4O2mRvE2IcweP-PRdoHjd5-RHCiExR1IK6t4x-RMNXtQNbz7FvFZ_G-lFpk5RG3EOrwDL6CgDqcerSQ.eyJraWQiOiJ6VmhNaVBCUDlmUmYyc25FY1Q3Z0ZUaW9lQTlDT2NOeTlEZmdMMVc2MGhhTiJ9";
+        assert!(UntrustedToken::<Local, V4>::from_str(valid_no_footer).is_ok());
+        assert!(UntrustedToken::<Local, V4>::from_str(valid_with_footer).is_ok());
 
         let untrusted_no_footer = UntrustedToken::<Local, V4>::try_from(valid_no_footer).unwrap();
         let untrusted_with_footer =
@@ -760,6 +811,8 @@ mod tests_untrusted {
         let valid_no_footer = "v5.local.AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh-wjdU5zeIxLUPOs-uBsk9VkTHCgRQYBEzijVhv9SMaKwyLbBGNj7GQibM_DICmD4w7TX-cL3t4LQluqKfC-HfJwfnPHOZTkh7sKiRSIEOgrfRojUb6CM3RF6QbuKsBlCR1jczg1QeCHEk186hKCbvXG5NtQdA";
         // "5-E-3"
         let valid_with_footer = V5_LOCAL_TOKEN;
+        assert!(UntrustedToken::<Local, V5>::from_str(valid_no_footer).is_ok());
+        assert!(UntrustedToken::<Local, V5>::from_str(valid_with_footer).is_ok());
 
         let untrusted_no_footer = UntrustedToken::<Local, V5>::try_from(valid_no_footer).unwrap();
         let untrusted_with_footer =
@@ -780,6 +833,8 @@ mod tests_untrusted {
         let valid_no_footer = "v5.public.eyJkYXRhIjoidGhpcyBpcyBhIHNlY3JldCBtZXNzYWdlIiwiZXhwIjoiMjAzMC0wMS0wMVQwMDowMDowMCswMDowMCJ9y9NfsiHpBlaiehulh8CaaIoPXP_PJTsw0AqFthWOuJoVP0kHfsiwsYKjN_QuNKP5yHnDsYxrviedPORViXzk5uAyWX1FOwyiOQcx00EcdySyjQWuLFwgP0NzgvSfU1ssORBTeqe3HBKwXy0E1A7fjbi3WbSJuJ65_TvC7drhKpZVsiD__SBtP2JJFsFp1jZNlDAwQonUefIfpBilPozFxfNEX0VQk5bTfWm_-GJ1knMWMAhlABp0XZ18-lYOWGmqo2UfLQSrPXHsodmnBgfpc7kY1eIGYfGExPK70BotKZhsdenqWucnFe4MVOKNU1zKFCY94xz0q8-wDmhZ7u2PZAWJWjGA3vJFZ77TSdgQHcL9g_AJ8YcVftHOwl4lzABF1u_4zDEarum9lhigROARbmj2yxS6j4gzufOCcmnTmwRGwyIenrrKWsqQfRf7eYpPpyMFYRq2NYYmRJvHZpqhK9TLooarnoPGHJwMA7qS4vpvxStBzhqkJspMmPN6RSB7ObnXC_qWibA1sfUlOnNfWRBOnc-atrMgwu-4efiNQ_AR2inFdiFaEormaQvCmZ1yk3w2mSM_T9JMBZB-8BtmwmFjOPfm9kEEWPgZYCvEaMrgkSnTsqq8aDyZC44eTypsVFQ0cFevsCAbTLoj2UOlcI04wDL_5VQ_W-aLPbibo080Dbs-Q8S7IBhxsc3J1Fj3lPqSOopSVl3xdnsOR0holdJ0ACmDCXbY1IIVTHGaR7T1NF5LColXI6QKQKx91m2ZDdae8c369WhCK69Q0ylVV6V-TaDgXWZofsIqVt6KgNgDCzbVYpyS06TXudasggNwcpPtx7Bqr6xd6TCbd5mVQO4lE-vy3iJYtzPYIKdOacWSmJ4LdTAWnUx4xXheCMWFyqH2wQOoMQajaDoGykc_l2hZ8eMLPpp1WC4ijpome82NZAeyW49VxjumqZj1nVArQt_SHrX60U98FKu_gJ4sSpeKaTqa6RFwIx2sxaXfc-PwjgAvl83VGahn76urCwxZv3U-Lm8za07Wutj5HXDBPDCxlXY_PEm7BiR8HzusTYj2rGQdrmfz-NhoJwgaC1CQpaRJ-CqiPpzo9iYc4Kux1fm8Z7HZh4A1T_1-bPZsCQrA3tBg06lvBXRu8S-rY0jMZpTwwXConxJmJ27U1MkZRRZnMkCB2e7mCjtzW1TbeJe9q5cSrmqiRKKRq8zkbCyNwYQ6BS8fU0bxb558a9aAqBdZDLWdCoWUHoDZUCHhUFCb4WleqvqNpvlVheXlW81q9XXoLiXw2mJ6qjgMEKh8Uk5y2BIYCt9xDdk9ODS-4rws4bP9UNvaXtR6bIWoo75-9tfi9rVTjLgBDtfzLTeANukpUaqKPbKp1EyDdL0CtoA04fSYoilPhp3l5XGvJZxLpntv_D7mQCBm7Nc8ZeC7rhOLg71-MzZa2bEQZV49JQ6m6me7M4qVt9EAQxEqqnmaeqjrapVuNASq_kGjUQh6nL8X37J39BAEuRzRTYRbdrOz0fiLu9x9x7B5LaAPmpFssGeeWC2Mst24sS072J8U2HsTZGuVjsi8JURVnbyWb5MWe2QYmXL1dqy3bSrn92xCA-iiteK1kiFkNusGsWMR-8O6VZOqCzpXbWGFJGCumonWDAUsJTALV9UWMd_HETfsUfKvFiByrHqiR1FtC-0Yv7cHYwFLEL5SvOWdnRXuiMQSkWfybk9q8Mum2UGL9pN1U1rKxRppAoySUjD8McNFw6T-Wuct2szUuHwGu46WnsWdrFjaM3XRKiW-vt45kkjDYne6Qkk1dkutedHfFMV-21guOiy7trpg3wcwwM1l87wdJlZGv9-m2eaDCepMiBN4SX9acP_rupwvUJgl2BuJBJm12XqbMds7HlJMM7S6Fd8KJxmx3623QDqqL_Z5UBuzK4bXkBIZmicMOxusjyfHTlQLEyc1VuY8GB-bDrEVATWuwpZKAFA6RjRcWqo5eIDBV4mMzPPXdq0pEMlnPwEnW3n0A1EzbtMyMeFF9zj5qq7PlFGibW0U-BA0fnfgLaQy-FeJSE3LcnFXmZpgpZ4IPiULWz2J5FLyMfaWt9J22b3BWXr_BL9-Yc371iizc_VDnSsRZwJkbJ7FxvSXLJ4hJxxa45W4jwC-UEHDvSKt8WUxKZttMlJuz8yaxilTHwDvV8A9u1uq9lmqAFgEEqn0HGHmhDoJSYI2481rrbzjkxoObOvwqBJzCdkLgtqL5qo7MoNmPxcwFmrAiMhV86bgYUK_jyP-fTni9mUmJqd9oo1CXyHPeJLvwa60OQ1-kkWU7-ddrjVKxiPBlpVwdamhUL2KgwG1e-cHyJJhMigxFmwW-UZPERS5j6ZtpkgSKmMreYQWNmwHL4NbGC5rjew-eCREXnBCDc0SjZ6y2YHYSzaAjS8gvAaTP0-rSpHx8aeZn2Pxp2t7bf9r4mf2xh_MGXvsfvzaiu3B6UmX--ZMDJr8XoKLVgv21cuU0KtaO6In63FsB5wGiwN1rYWpiSQ_SveMxT_goyQaARQjPWAANQi0CWn1h3lNTKEonabvFPaMVxTeGe4-nAvqk2G9N5qU2cayOCqQSK36q4Nbqr4QwyZFJCOfNx8m8jEW847Qhp9eGYPAZO1ieDfVKHANrOHD0TiTD_hTRG0JoqnGZl-3BfEEFwx6P4MEQQFbpxYhA8pO8e_-wrFYgXC_EEqDsK6ROLWEC8gsP0VjXG5hrlMefAfyQ73cINf3PghgoKqccCoD3u7DQsxKVKvp9D1Nl72cC5rwj3AKbC3DdGqWmxHj1b_bcBKk-qREH9lKqXZRFbL9G3ouukKS7VjC0LQjf4oATRJo8WFaNSPGALiMqfNdncCN5nXCk0FR3qjr6YTxQ8M0BufQmphWIdMD1ydWf2KUY00ROtuqW7fZ0FoMEiyBGXSujMX4_HbO2cJe1Dida65SVM3ENuiE4aFvEQhoY50qvfliF75T4m834Rj5A1ANIamevj4IX8vBxfyWsIu43U5JJKnur2vSNDCV2G4Hh8OCeoOLkiOPzkRPLgnpU8Oz5uu43Jq4tsS9Usq8Ydr7X3ubJzOLBV8O_fzGxrk4zyyUWJWO3mdycyUgnITcLsSqsUVVupxX0bIYdlYYgeml0fQYZHoOQKDi_wcmrsbmEbooVjCIYlSHFcF19Mwdt8WMv69i_aBeTZxNgGy5n9keENDMRJC0Tm5r5RcUip-FJwAIdhSGg58_U7L0XxiTeisyR8J6yjdhSnnFBbFb6ZGemJrUHkzybYYD6HX1Hh-yHF5Jcgywc19lBubqaF59KGZeDfj755VfL7avjWC7-WyWnw-gbP7ZoTsBf0IurAc2bdB4ReiQshDO01orQDDc-OLo8I5pmFBzWBORtuZT1fiQbt-EL2tEBWuJ3u612MhJt20VbV8R9Klmt2lDFa_D2MDyolbfHr4OnDN1HxyNj5yzdHhgLbbJmzQAnup05UfX-SXMx6gWCCsckpVJBTPubdgfx6SF1HJknfWhMsRno4DRKqy9V04Mh09oB3MgBdW8RieIZKPcPAgF_1RSblqGERWs2sokM_n-Td1w7TcOJbwv6CbuMi93o_iWmbeWTj4repovaS4yNSzLW73_Bgx0HVHB4Tob_XHx_rOQ9FJjXC3ym0LWrnsq-5mHM28Nr9pcq8dIbrFqM4vuA9pCvPbWD4-3oa8L40KfsDk0lo66r7zYr0GMOH_cHUgOL63FY1qUzbSU9_FnkrjtuAquqfgJeuNGsaM-yBh72-ZNfh7sImzpI6y9-g_8Wi9B0yHaBKvUErp0gJoFOWoBLJzMxvfWrFdzjLGdsa7dEagt3mdzfceRoyUHA3lFfsLCZV5hzotio0A0eSkeJBBilBVX6xXP0bOynu-RxfegeQnVz-K02DPV0cWaZE18gstpZoeeKOQfOE6-3-AtUhM4KaA6gPN_VAWbu6EeZnrHFuaNERJfWywrjIfC6yWIRTJtRVE1vA8SlI-jxdlqGVn4Yj06nn4PAH0j-_gMzQTAme2RBEii4bMmZrpnZdWrQaSu9dS5FmC3MRT1n_DROKSqz4K5TXk4KXYRkmIc76PjGtgNM_FeQ-itV7rG-n9SAb5H0ZF8t8upsgOrLQUmwAgeJyhX5ksJWFvZ6ezvbGOOr_9RW8oPqj5JIhlznhHMOGd7iV8CK_cfusdBNc19Sa_gVMMLHB45qEWzevbjgttrC5zKbZG0Dtikq1F2Xhqtbq__hk6szuiXenXFDnxBQh5lPtkWqSbPyn9xq0-oJalJnlV0r-VH0cwLrJxsQi-rTA0cHY41F7ej5WW2kdSERYv16dvRqFRWvaQTXHORymaIAi-4lReqgEP4QagdXa7GED-12Yg9RI8TC9nLG8eqcJDdXXvJmUsY_zBzioB_2H3spp2HE32s4ma7gHnae0TqrJCkYyxHQg1VdBVhZ0ENzca_RdLlzMCeB5XxQ7DqRxkMgrvMDn7b1vminnAKYtPJiXV1F5jEwlruynSGz5P4J82e55JbzafKDtm4KB67CaFtBuQf7sOKS9iP6GtCHMpot7BwHZUa2x8Ih8KHjYmnocNxUi0Oag_vSbBI9YHv6rLDbWD-H4w4jQPgaBLRriIR4_fEB9TyPtIFiA0-8c61A5CgJ3hYc4ZlFN4myKEVD0u0qMUNyJPndO638DxzTrkhIFCsg9mKXuPx_Pqf8Riicli8V_LOKwSOkUqGB3aGO_oknZdlPviTGnKUdE7rWcV3kg17Rm-xfpcrOoeP2fwd8jY5o_pwOWC_MavCAMHFPNdRBGtOf6gCZ57wr3Z__3iv5G7ci03GTP7JfzAxo0WlNjya8jiEG7j1ep70VkJnmqzW2wlGFngvhmClhrkF_Xnhf5Q3k4aNfZL2PjmDr8UfEIiNEBDjv5-I62Bop5zFk6Uyxluiek_GVvDEuTylrx4E3GttTfb9ZeX6u5IGobLAXFHvrC7eENYuS4V4KDoWWH_NPmbQzymhP7HMt-tRwZzSaP-pviLCNIA0dyqLA9-OFGvXsBHdoSfgzXbznW6yY_9IvsZE2-pYH9ldgBXvse0-1DGGYgBdmJK_YCXkWUE68D755sjpYk5EZ4u0ptdwXNORl2h7Jp4gh0nVZPhMDwex8WvNo6lGpm6eZ2LTM8b_o9g4zM313N2yCGPCEGziedlKtyZX_UgMxmWk-noYwE_Fjh5PmxIVa-QeiLjdRddBapObiC-3ReNdfjazlw5y3OQEa8zE3mwM-7GAju224x11jeriCr76hkrVWFO-QWhJuRK4k8xQXftJ_AZfBOpy_1EZulrf5izUOUubdVbnBMeB29g4eeLPQVR3mztIO0Ay9BrPz6X-eL31svLBtRB2gHoAYoPSEO4cQDF7EQKEA8Bhh-9bbPCp1zTpb-chKsQzwSwPX9wbmnRGF2CS8mshZt1Fn77tvS_LSV5h0HhjS2QdNVMLD49h-rAHciPlhjp4zlU-zpLC0EHcHZwg4l0nlPf2jfMrfpgvOIu1OnobiQWF4c1hqzankQ-a00tJpNhCRfxkiu0HvaGGc-d17-C5X17PRgdHusfMbbaeTqEnzUsWFi4oWy1niIzkU2GRjsSTMi9hmBf75XgIy28Lsvt63rR-Icxg6Wi_4MydWWvmJjOFABWrk7BoTFCiOJ30NWtVP8AoT0dI6dIqN29z2Ay4Q7J50lPiBcIoTd5qr6hbEXYzDTpIuATB-EhvuN5TkfA9M4vfba6Z8F_7fJp8D-smUR5fpoxNY7RJYClIVHGRbpS2hwJAaqX_rWsDZr1nfSlnM9Raut6vEZP0GkwkriQydLZkTqztx3c7Gq3MLcJrHuvPuAcp5J7L9CvQwnQMzMoCIW_z0kFQeTKSgJjVczOsNE8nIk8L1lfeY-xtJWs31Ha5jkQGJR2h_NU_Cmqu3qhPzia2ZLjiZvNkXzj2giT7RTgq_cvcR0RZHamX06tIGvNfXPIVev3ZkMQei7A0Jx_nzZGRiixFrLjE1bcwXQrPsEoaCa7oqHgJVDmt64paMvGt45aMREMPp1m16bfSVLfxVzuUOY0sqOnMD0vTsw0oLVim3_j9D1x1rLEjNFlaaXCIk9Pa6FNqcHGW1uMZMY7c4ENtfr_eSVyRnbXA0-r2HSNMa3ziAAAAAAAAAAAAAAAAAAAAAAAAAAAHDBceIygxNw";
         // "5-S-3"
         let valid_with_footer = V5_PUBLIC_TOKEN;
+        assert!(UntrustedToken::<Public, V5>::from_str(valid_no_footer).is_ok());
+        assert!(UntrustedToken::<Public, V5>::from_str(valid_with_footer).is_ok());
 
         let untrusted_no_footer = UntrustedToken::<Public, V5>::try_from(valid_no_footer).unwrap();
         let untrusted_with_footer =
@@ -809,6 +864,8 @@ mod tests_untrusted {
         let valid_no_footer = "v6.local.AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh_SGDTXZedISBSPYmj5y6y2-w71UR-96tD6RzBfiy1KVaF_KLNV7Zr9TRpRprMBrEIcEIwoZvTafEjSES9nfrwGpNA_XX99_7hMU1kejN8lH-iMrnHCouXxl6vtMBJh7X4i08fdvg";
         // "6-E-3"
         let valid_with_footer = V6_LOCAL_TOKEN;
+        assert!(UntrustedToken::<Local, V6>::from_str(valid_no_footer).is_ok());
+        assert!(UntrustedToken::<Local, V6>::from_str(valid_with_footer).is_ok());
 
         let untrusted_no_footer = UntrustedToken::<Local, V6>::try_from(valid_no_footer).unwrap();
         let untrusted_with_footer =
@@ -829,6 +886,8 @@ mod tests_untrusted {
         let valid_no_footer = "v6.public.eyJkYXRhIjoidGhpcyBpcyBhIHNlY3JldCBtZXNzYWdlIiwiZXhwIjoiMjAzMC0wMS0wMVQwMDowMDowMCswMDowMCJ9TiP3dbYoTvSHbZ4Y_EvSturs0OFoOxodGYsfQIteab1TNgJVpWQlqZADnq0JRmfZzYdioGpiJAWxuoJgRM-BrWL5hN6UlLdrJc7wCvLzyTfY2cpJJYxbBTGoDWebbYE-UjxMa-UrPv0SmFruNuKdYu-f9L3EwJHijET_YbD4-h6Z2UzbIwRVfRAxlvujAvxLRfM397cP-QoFSk0LGV70Vw7wNbqLlVu1_e8xLPoZhAV0DLmU0A3qD3oJaoVxFOCYSo7GnK9LsKpOtaa8vV9WA34kAA7bWO1eumUILF19dlSFDCl3GHpbYmGRMz1SZ40umo03Hf5jHrf2oRTs93i4gPW7qoZnHiIaIAcIFX-djHDOJ0XyRjDjtCnYXUEKFbv0qxT7R3t8rllXrMPVbOKAYiay0Crd-PmARgpdt4YRogKGC6mUZFBD7lMQxtZdODhHmBTR97zacAH59fj9x6RI2hJMF-ZmLKOvKp0OpzfpqbHM5dAme2nq-szmTylx75VnpfO8tn31WRrYiHt1yfUGrVsoF-wxAgbhdsVpq8vwmo1IFEuA0BtNzNvCoXsGaNPXYmOJ6KfASrJ2S3FHFoY8NGPe1aM00Atbg9nLdgJZNRx_o_n_Hoi8gHPX23bBt3x0yweF1q6vu0lD0Mr_toUOICcp2deNV-6guuw5ZL3Y8rN-B6XoZgocdOU-BmJB_P47hiWoxc9e75_yXKef4jzN07hpkx2jMkTzkzLng4LgZmYYbJLLP0YF7OUraEswNGz7-bI5C_X3KuiXBibCE_zPecuoqtt0b_goVP3sGKFtIhEUJrNP2Tm0bFeVPLMPMZjvykgrS-_O3UEOM32ysPwz28NdN1Wf2A1ncRfsH5ZJVog-MY7IAMOZ7A7PBGatuK-NpnEOzgx5fSQmflfSI9uzrgfZnS6zxMEe8n1FMpdkdQZQz4HZ7mUlvhX8uu15Mj3NqIhueufGBDlywLLHd806ZE-cxPm_xLz_iUtVCVw5fJHI6qnKWeaKOpHJYPRYFoFU_iRbNCAomyoqJ66yr2q6oQg3Aq2mCMaKtQme0zJZtZH97AP39NvTtFjP6xREEzxBAmoN-LQJuq2OhsoswBD9HvzKI125-KwPk-wPxvTIiA8v_NRbfy3rLtxzZLyjXueGWGBE6MZjLWIZruZOJ7Ra53CB-Sf9rCftscgY-LP-9ynpAXnnEtIJtpsGCstiyd5LG5XXwUG-2QW2rDHXdFMYkkDco2QbHa_8T-xvy4nDTZ8WSFqCH0GEbZSNN2YNcr6V2aSbx110iHjpVcOI6yvibbkHiEPxEpQwEnUbvLUwUOJTKlob3ElopNjMHEJXsmBk-KGtlMw054-EIgBu7pClDVmlwYLm-6UZyBWkGbG58virTGGJqFS5hN33qbCiFuab13g-f-d-UjJCYiZ_UtOLzeumMtnbrrbcd-M4pcGeg6dJsZ16sYwrD3A0hdT-jWqP7qIR5hnBOeKYBlsof1usUPTCIRsAY7tS864WN9BB3rkZKbv2bWb1U47GbnfMCprFRWIlH4q9nOjZUD8dwlWdInuuEfappwzAVCk7xqgO9BedQxrO-ZPVAZmQ4CXXEyEQDJ8tqnun-dQhcHXemldhOb9g2uE2Df9qNkCTIElbqSrSR4m9TONvrT-2hzT_nmi-RRDbgWQ9DOpxKE_xpHtrqrO7A3ZO9qEoibFA647QekNiC59wiYecDtqWtTTFZRU-CCSdflrfb7DsXJi3V1olmY0REmCto1vEvsVW8Hrr4f58R8SYXOAhbNLAaH5aRnsP04w9tk3Ufv9unnoOUFzDQqsLhm5qqhInu4jim3tGUWK6l2_Berb4BSlOhfkxIGKCqIhtooGOcT8deq5ufayB-UZxjQZsLlKPHxxBUvMsKlI_euoKUhSvIaVdtt6_dgbyJg5O8ECnOsizNY6860YEJoZgkN-jYSDBNTAgzkGtHioRHVUq_KLbPxag9OKzuRmH8WhUsIHa2tcIBKUC55FUClC_5S3GA6sTKoKOV9cfKm-qZUg3r2bq9UFRauFDcPYlQOkYRkoBjo28M3_OVi2LyOO2VapSbi9Q7afa6OI9_BNtl__s2h49dsTgrEjSixqMV65lui2IlyMWNwgyCco9soJiV2NMK5DdJX1bm-jjvhdCElxWFUrGFzy4D02skAPy8PISsd08mCLDRiAcCArV4uI13E9uCGMxEp1FGDTjgh2_3JIt6Bwbw5jPNRe_Oe-wXee0ld2SKPGyUmeCpKhLNS8ebarI5yuDGFXpjV9M_kiy_kQDQwZTfJ_M1XLQRGNYlCPeXAP5p_OYHq0nv2LQUk5Cameh3FRY0O9xtqqKwciHYBTcqLbFDCdSmTzsr2Rq7ryxCdROBtY0wJuoj6MPlmRCDQ1M3_zCle_wyEIOOcdSxeluPwdTOyUEYb17i6NwnMaKoabYneXkwz1lHHSxZwg6O3wXO3tGhIc9Qh-dJ-VthOph13MYMrlj6hEVzmrgOPawB2mhsLm_Ed9Olq0nlTZ01eZHiDVc1uOxB5psH59utKjrR_EotsNUzbXVxiFfcoYSBHF6EEAdNmRMQYwEF3MhrZnZ95Wey4AQpKJ0KJI6KVWSqlBfmPLdneO2pfdoafj-VomLzcjbhB4LLaAVcP6P5BildNLDdaKDUXkE_fhtCD_X3EhglIQ6CeXo7m3ApMWhU2aCQZoRbig09bN-BsejT3O7pyX3fgxH1ZgKXgHD7T1nqD2jZrAcmlQjkEHXFvH2b6E6mW8LxnEWxZ-5VW_0iAeJEzbZF-oFaYlbAMfTynF9Httwyiz9A5cKmDasdS-ySK2fswlGMsnTUiaVZC8oGzyrZiEz6fMGghgxhXM_iIMSa5wxho-kDmlrZNpvyMKI2JNCYykDgMl0rPO4bWcbGx7dFkWJybUDotC3gqT8JqQd-FBXGkhdwQTGsdZdgOVEu2vrhTLz2cgHx3NnDmI4hhoUbvxGJir-b9amxkP_e9bQ7k0GxnwFSvxBTehhdpGEpgKdvgbls1aRURnCoOhFThJQFtGh_0jWzp1Mu5Tas5CTQXukvVP2guEQmH5ORWpdqCgKg4SJs9EsvMtNWAAVe2pl9TtvRjCEn_0OAT0JDhMmMjVvhJ6hpbC3u7zb5vP8_QcPWIWLkKSnscXg5ufu8wosQEFHWWRwdHyEiZCsw8fs7gd0hJm50NLU2-AAAAAAAAAAAAAAAAAAAAAAABQjNT8";
         // "6-S-3"
         let valid_with_footer = V6_PUBLIC_TOKEN;
+        assert!(UntrustedToken::<Public, V6>::from_str(valid_no_footer).is_ok());
+        assert!(UntrustedToken::<Public, V6>::from_str(valid_with_footer).is_ok());
 
         let untrusted_no_footer = UntrustedToken::<Public, V6>::try_from(valid_no_footer).unwrap();
         let untrusted_with_footer =
